@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#111114">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="El Capitán">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>El Capitán</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style>
+/* VOICE: camerino directo, de tú, para un jugador de 16 años; reconoce lo hecho y señala la siguiente jugada.
+   IDEA: la libreta del capitán en el vestuario: marcador, ficha de jugador y la jugada que toca.
+   PICTURE: el marcador de la tanda de penales y el avatar del manual en su círculo Mar con aro Tesoro.
+   COLOUR and TYPE: manual El Capitán. Noche, Hueso, Mar, Tesoro y Rojo sable solo de acento. Anton para títulos, DM Sans para todo lo demás.
+   LAYOUT: barra Noche arriba, navegación fija, una tarea con un botón Tesoro por pantalla, paneles Mar para la actividad. */
+:root{--noche:#111114;--rojo:#B3122E;--tesoro:#C9A227;--mar:#0F5257;--hueso:#F5F1E8;--papel:#FFFDF8;--linea:#DDD6C6;--gris:#5C5A55;--gris2:#6F6B63;
+  --ok:#0F5257;--ok-s:#DCEBEA;--mid:#8A6D0F;--mid-s:#F4EBCB;--r:12px;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+input[type=range]{accent-color:var(--tesoro)}
+body{margin:0;background:var(--hueso);color:var(--noche);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3,.ant{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.01em;margin:0;line-height:1.08;text-wrap:balance}
+h1{font-size:32px}h2{font-size:24px}h3{font-size:19px}
+p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--tesoro);outline-offset:2px}
+.top{background:var(--noche);color:var(--hueso);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(4vw,14px);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}.brand svg{width:38px;height:38px}
+.brand b{font-family:Anton,sans-serif;font-weight:400;font-size:22px;letter-spacing:.02em}
+.me{display:flex;align-items:center;gap:8px;font-weight:700}
+.me img{width:40px;height:40px;border-radius:50%;background:var(--mar);border:2px solid var(--tesoro);object-fit:cover}
+.num{background:var(--tesoro);color:var(--noche);font-family:Anton,sans-serif;border-radius:6px;padding:0 7px;font-size:15px}
+.stripe{height:4px;background:var(--rojo)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--noche);display:grid;grid-template-columns:repeat(5,1fr);z-index:6;padding-bottom:env(safe-area-inset-bottom,0)}
+nav.tabs button{background:none;border:0;color:#C9C3B5;padding:10px 4px 12px;font-size:13px;font-weight:700;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:4px;border-top:3px solid transparent}
+nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+nav.tabs button[aria-current=page]{color:var(--hueso);border-top-color:var(--tesoro)}
+main{max-width:980px;margin:0 auto;padding:20px max(4vw,14px) 30px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:18px}
+.panel{background:var(--mar);color:var(--hueso);border-radius:var(--r);padding:18px}
+.dark{background:var(--noche);color:var(--hueso);border-radius:var(--r);padding:18px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.between{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.muted{color:var(--gris)}.small{font-size:14px}.panel .muted,.dark .muted{color:#CFC8B8}
+.btn{min-height:46px;border-radius:10px;border:2px solid var(--noche);background:transparent;padding:9px 18px;font-weight:700}
+.btn.main{background:var(--tesoro);border-color:var(--tesoro);color:var(--noche)}
+.btn.inv{border-color:var(--hueso);color:var(--hueso)}
+.btn.red{background:var(--rojo);border-color:var(--rojo);color:var(--hueso)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.link{border:0;padding:9px 6px;text-decoration:underline}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--gris)}
+.panel .tag,.dark .tag{color:#CFC8B8}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border:1.5px solid var(--linea);background:var(--papel);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--noche);color:var(--hueso);border-color:var(--noche)}
+.q{font-size:20px;font-weight:700;line-height:1.35}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--papel);border:2px solid var(--linea);border-radius:10px;padding:12px 14px;min-height:50px}
+.opt .k{font-family:Anton,sans-serif;color:var(--gris2);min-width:1.1em}
+.opt[aria-pressed=true]{border-color:var(--noche);background:#EFE9DA}
+.opt.good{border-color:var(--mar);background:var(--ok-s)}
+.tf{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+textarea,input[type=text],input[type=password]{width:100%;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:10px 12px;font-size:16px}
+textarea{min-height:96px;resize:vertical}
+.fb{border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.fb.good{background:var(--ok-s)}.fb.mid{background:var(--mid-s)}
+.fb .h{font-family:Anton,sans-serif;font-size:20px;text-transform:uppercase}
+.fb.good .h{color:var(--mar)}.fb.mid .h{color:var(--mid)}
+.lab{font-weight:700}
+.hint{background:var(--mid-s);border-radius:10px;padding:10px 14px}
+.look{border:2px dashed var(--tesoro);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;background:#FBF6E6}
+.score{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ball{width:44px;height:44px;border-radius:50%;border:3px solid #6A6656;display:grid;place-items:center;font-family:Anton,sans-serif;font-size:13px;color:var(--hueso)}
+.ball.gol{background:var(--tesoro);border-color:var(--tesoro);color:var(--noche)}
+.ball.atajada{background:transparent;border-color:var(--hueso);color:var(--hueso)}
+.ball.now{border-color:var(--tesoro);box-shadow:0 0 0 4px rgba(201,162,39,.3)}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.av{border-radius:50%;background:var(--mar);border:4px solid var(--tesoro);object-fit:cover;display:block}
+.big{font-family:Anton,sans-serif;font-size:clamp(40px,8vw,64px);line-height:1}
+.meter{height:10px;border-radius:6px;background:#E6DFCF;overflow:hidden}.meter>div{height:100%}
+.st0{background:#BDB6A6}.st1{background:var(--rojo)}.st2{background:var(--tesoro)}.st3{background:var(--mar)}
+.pill{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:#ECE5D4}
+.pill.st1{background:#F6DCE1;color:var(--rojo)}.pill.st2{background:var(--mid-s);color:var(--mid)}.pill.st3{background:var(--ok-s);color:var(--mar)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.tile{background:var(--papel);border:1px solid var(--linea);border-radius:10px;padding:12px 14px}
+.tile .v{font-family:Anton,sans-serif;font-size:30px;line-height:1.1}
+.tile .l{font-size:13px;color:var(--gris)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--linea);font-size:14px;vertical-align:top}
+th{font-weight:700;color:var(--gris)}
+.scroll{overflow-x:auto}
+.warn{background:#F6DCE1;border-radius:10px;padding:10px 14px}
+.empty{color:var(--gris);text-align:center;padding:22px 8px}
+pre{white-space:pre-wrap;word-break:break-word;background:#EFE9DA;border-radius:10px;padding:10px;font-size:13px;max-height:220px;overflow:auto}
+@media(min-width:900px){body{padding-bottom:0}nav.tabs{position:sticky;top:58px;bottom:auto;grid-template-columns:repeat(5,minmax(0,160px));justify-content:center;z-index:4}nav.tabs button{flex-direction:row;min-height:50px;font-size:15px;gap:8px;border-top:0;border-bottom:3px solid transparent}nav.tabs button[aria-current=page]{border-bottom-color:var(--tesoro)}}
+@media(max-width:600px){h1{font-size:28px}.q{font-size:18px}.hero{grid-template-columns:1fr;justify-items:start}.tf{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){.fb,.look{animation:up .22s ease-out}@keyframes up{from{transform:translateY(5px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="emblem"></span><b>EL CAPITÁN</b></div>
+  <div class="me"><img id="me-av" alt=""><span>Súper</span><span class="num" title="Grado">10</span></div>
+</header>
+<div class="stripe"></div>
+<nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+<main id="view" aria-live="polite"></main>
+
+<script>
+{
+const AV = /*AVATARS*/null;
+const EMBLEM = /*EMBLEM*/"";
+const BUILTIN = /*BANKS*/[];
+const TARJETAS = /*TARJETAS*/[];
+/*VALIDATOR*/
+const VERSION = "v1.1 · 30 nov 2026";
+
+const SUBJECTS = [
+  ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
+  ["social-studies","Social Studies","en","narrativo"],["frances","Francés","fr","lengua-extranjera"],["formacion-catolica","Formación Católica","es","formacion"],
+  ["formacion-amor","Formación para el amor","es","formacion"],["participacion-social","Participación Social","es","formacion"],["ingles","Inglés","en","lengua-extranjera"]];
+
+const TX = {
+  es:{check:"Revisar",hint:"Pista (−25 %)",next:"Siguiente",skip:"Saltar",tru:"Verdadero",fal:"Falso",yours:"Tu respuesta (1 a 3 frases)",
+    goal:"¡Gol!",why:"Por qué:",remember:"Para recordarla:",mixup:"La confusión común:",saved:"Te la atajaron. Ahora a buscarla.",
+    lookMC:"Busca en tus apuntes o en tu guía cuál es la respuesta correcta y escríbela aquí.",lookTF:"La respuesta es {v}. Busca en tus apuntes por qué y escríbelo en una frase.",
+    lookPh:"Escribe lo que encontraste",register:"Registrar",notYet:"Todavía no coincide con lo que dice tu material. Revisa otra vez.",
+    reveal:"Esta es la respuesta. Cópiala con tus palabras para registrarla:",registered:"Registrada. La próxima vez entra.",
+    youHave:"Lo que ya tienes:",addMore:"¿Qué más puedes decir sobre esto?",addPh:"Agrega lo que falta",addBtn:"Agregar",
+    model:"Respuesta modelo:",fullMarks:"Completa. Tienes todas las ideas.",noneYet:"Vamos a armarla. Piensa en esto:",hintUsed:"Usaste pista: esta cuenta 75 %."},
+  en:{check:"Check",hint:"Hint (−25%)",next:"Next",skip:"Skip",tru:"True",fal:"False",yours:"Your answer (1 to 3 sentences)",
+    goal:"Goal!",why:"Why:",remember:"Remember it:",mixup:"Common mix-up:",saved:"The keeper saved this one. Now go find it.",
+    lookMC:"Look in your notes or your guide for the right answer and write it here.",lookTF:"The answer is {v}. Find out why in your notes and write it in one sentence.",
+    lookPh:"Write what you found",register:"Save it",notYet:"That doesn't match your material yet. Take another look.",
+    reveal:"Here is the answer. Write it in your own words to save it:",registered:"Saved. Next time it goes in.",
+    youHave:"What you already have:",addMore:"What else can you say about this?",addPh:"Add what is missing",addBtn:"Add",
+    model:"Model answer:",fullMarks:"Complete. You have every idea.",noneYet:"Let's build it. Think about this:",hintUsed:"Hint used: this one counts 75%."}};
+TX.fr = TX.es;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = (s, r = document) => r.querySelector(s);
+const now = () => Date.now();
+const DAY = 864e5;
+const BOX_WAIT = [0, 0, 10 * 6e4, DAY, 3 * DAY, 7 * DAY];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const pct = x => x == null ? "–" : Math.round(x) + " %";
+const stOf = p => p == null ? 0 : p > 80 ? 3 : p >= 65 ? 2 : 1;
+const ST_T = ["Sin empezar", "Por entrenar", "En camino", "Dominado"];
+const ST_P = ["Sin datos", "Pierde", "En riesgo", "Aprueba"];
+
+/* ---------- progreso ---------- */
+const KEY = "elcapitan.v1";
+const blank = () => ({ v: 1, created: now(), q: {}, log: [], tandas: [], busq: [], pend: [], cortas: {}, extra: {}, pin: "", device: "", remote: null, agenda: { tareas: [], examenes: [] }, mis: {}, notas: {} });
+let S = blank();
+try { const s = localStorage.getItem(KEY); if (s) S = Object.assign(blank(), JSON.parse(s)); } catch (e) {}
+if (!S.agenda) S.agenda = { tareas: [], examenes: [] };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- bancos ---------- */
+let BANKS = {}, ITEMS = {};
+function loadBanks() {
+  BANKS = {}; ITEMS = {};
+  const rem = (S.remote && S.remote.bancos) || {};
+  const all = BUILTIN.filter(b => !rem[b.materia.id]).concat(Object.values(rem), Object.values(S.extra || {}));
+  for (const b of all) { const v = validateBank(b); if (!v.ok) continue; BANKS[b.materia.id] = Object.assign({ _v: v }, b); }
+  for (const id in BANKS) { const b = BANKS[id]; b._temas = Object.fromEntries(b.temas.map(t => [t.id, t])); for (const it of b.items) ITEMS[it.id] = Object.assign({ _m: id, _lang: b.materia.idioma }, it); }
+}
+loadBanks();
+const T = it => TX[it._lang] || TX.es;
+const practicable = it => ["opcion", "vf", "corta"].includes(it.tipo);
+const pool = (m, tema, tipos) => Object.values(ITEMS).filter(it => practicable(it) && (!m || it._m === m) && (!tema || it.tema === tema) && (!tipos || tipos.includes(it.tipo)));
+
+function record(it, score, hint) {
+  const s = Math.max(0, Math.min(1, hint ? score * .75 : score));
+  const r = S.q[it.id] || { b: 1, n: 0, c: 0 };
+  r.n++; if (score >= .99) r.c++;
+  r.b = score >= .99 && !hint ? Math.min(5, r.b + 1) : score >= .5 ? Math.max(1, r.b) : 1;
+  r.due = now() + BOX_WAIT[r.b]; r.s = s; r.h = !!hint; r.ts = now();
+  S.q[it.id] = r;
+  S.log.push([now(), it.id, it._m, it.tema, Math.round(s * 100), it.tipo]);
+  if (S.log.length > 4000) S.log.splice(0, S.log.length - 4000);
+  save();
+}
+function mastery(m, tema) {
+  const items = pool(m, tema); let n = 0, sum = 0;
+  for (const it of items) { const r = S.q[it.id]; if (r) { n++; sum += r.s; } }
+  return { total: items.length, done: n, p: n ? sum / n * 100 : null };
+}
+function pick(list, mode, lastId) {
+  let items = list.filter(x => x.id !== lastId || list.length === 1);
+  if (mode === "missed") items = items.filter(x => S.q[x.id] && S.q[x.id].s < 1);
+  if (!items.length) return null;
+  const t = now(); let best = null, bp = 1e9;
+  for (const it of items) {
+    const r = S.q[it.id];
+    let p = !r ? 1 : r.due <= t ? (r.s < 1 ? 0 : 1.5) : 3 + (r.due - t) / DAY;
+    if (r) p += (r.b - 1) * .3;
+    p += Math.random() * .6;
+    if (p < bp) { bp = p; best = it; }
+  }
+  return best;
+}
+const dueCount = m => pool(m).filter(it => { const r = S.q[it.id]; return r && r.due <= now() && r.s < 1; }).length;
+function streak() {
+  const days = new Set(S.log.map(l => dayKey(l[0]))); let n = 0; const d = new Date();
+  if (!days.has(dayKey(d.getTime()))) d.setDate(d.getDate() - 1);
+  while (days.has(dayKey(d.getTime()))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+/* ---------- comprobar lo que escribe ---------- */
+const STOP = new Set("the a an of and or to in on for with by from that this was were is are it its his her their they them as at be not de la el los las y o en con por para un una que del al se le les des et du lo su sus es".split(" "));
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const toks = s => norm(s).replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w && (/^\d+$/.test(w) || (w.length >= 3 && !STOP.has(w))));
+const same = (a, b) => /^\d+$/.test(a) || /^\d+$/.test(b) ? a === b : (Math.min(a.length, b.length) >= 4 ? a.slice(0, 5) === b.slice(0, 5) || a.startsWith(b) || b.startsWith(a) : a === b);
+function overlap(key, text) { const k = toks(key), t = toks(text); if (!k.length) return norm(text).includes(norm(key)) ? 1 : 0; return k.filter(x => t.some(y => same(x, y))).length / k.length; }
+function lookupOK(it, text) {
+  if (it.tipo === "opcion") {
+    const good = overlap(it.opciones[it.correcta], text);
+    const bad = Math.max(0, ...it.opciones.filter((_, i) => i !== it.correcta).map(o => overlap(o, text)));
+    return good >= .5 && good > bad;
+  }
+  if (it.tipo === "vf") { const w = norm(text).split(/\s+/).filter(Boolean).length; return w >= 5 && overlap(it.por_que, text) > 0; }
+  if (it.tipo === "corta") { const miss = it._missing || []; return miss.some(e => e.palabras.some(p => norm(text).includes(norm(p)))); }
+  return true;
+}
+const hits = (it, text) => it.elementos.filter(e => e.palabras.some(p => norm(text).includes(norm(p))));
+
+/* ---------- jugada (una pregunta) ---------- */
+// Estado de una jugada: {it, choice, hint, done, ok, look:{tries, open, revealed, done}, ans, add, hit1, hit2}
+function newPlay(it) { return it ? { it, order: it.tipo === "opcion" ? shuffle(it.opciones.map((_, i) => i)) : null, choice: null, hint: false, done: false, ok: null, look: null, ans: "", add: "" } : null; }
+function playHTML(P, tag) {
+  const it = P.it, t = T(it), b = BANKS[it._m];
+  let body = "";
+  const tema = b._temas[it.tema];
+  if (it.tipo === "opcion") body = `<div class="opts">${P.order.map((oi, i) => `<button class="opt ${P.done && P.ok && oi === it.correcta ? "good" : ""}" data-opt="${oi}" aria-pressed="${P.choice === oi}" ${P.done ? "disabled" : ""}><span class="k">${"ABCDE"[i]}</span><span>${esc(it.opciones[oi])}</span></button>`).join("")}</div>`;
+  else if (it.tipo === "vf") body = `<div class="tf">${[true, false].map(v => `<button class="opt ${P.done && P.ok && v === it.correcta ? "good" : ""}" data-tf="${v}" aria-pressed="${P.choice === v}" ${P.done ? "disabled" : ""}><span class="k">${v ? "V" : "F"}</span><span>${v ? t.tru : t.fal}</span></button>`).join("")}</div>`;
+  else body = `<label class="small muted" for="ans">${t.yours}</label><textarea id="ans" ${P.done ? "disabled" : ""}>${esc(P.ans)}</textarea>`;
+  const q = it.tipo === "vf" ? it.afirmacion : it.pregunta;
+  let fb = "";
+  if (P.done && it.tipo !== "corta") {
+    if (P.ok) fb = `<div class="fb good"><div class="h">${t.goal}</div><p><span class="lab">${t.why}</span> ${esc(it.por_que)}</p>${it.truco ? `<p><span class="lab">${t.remember}</span> ${esc(it.truco)}</p>` : ""}${P.hint ? `<p class="small">${t.hintUsed}</p>` : ""}</div>`;
+    else fb = lookHTML(P);
+  }
+  if (P.done && it.tipo === "corta") fb = cortaFB(P);
+  const actions = P.done ? ((P.look && !P.look.done) || (it.tipo === "corta" && P.stage === 1) ? "" : `<div class="row between"><span></span><button class="btn main" id="next">${t.next}</button></div>`)
+    : `<div class="row between"><div class="row"><button class="btn link" id="hintb" ${P.hint || !it.pista ? "disabled" : ""}>${t.hint}</button>${tag === "tanda" ? "" : `<button class="btn link" id="skip">${t.skip}</button>`}</div><button class="btn main" id="check" ${it.tipo !== "corta" && P.choice == null ? "disabled" : ""}>${t.check}</button></div>`;
+  return `<div class="row between"><span class="tag">${esc(b.materia.nombre)} · ${esc(tema ? tema.nombre : "")}</span>${S.q[it.id] ? `<span class="pill">Caja ${S.q[it.id].b} de 5</span>` : `<span class="pill">Nueva</span>`}</div>
+    <div class="q">${esc(q)}</div>${body}
+    ${P.hint && !P.done && it.pista ? `<div class="hint"><span class="lab">Pista:</span> ${esc(it.pista)}</div>` : ""}
+    ${fb}${actions}`;
+}
+function lookHTML(P) {
+  const it = P.it, t = T(it), L = P.look;
+  if (L.done) return `<div class="fb good"><div class="h">${t.registered}</div><p><span class="lab">${t.why}</span> ${esc(it.por_que)}</p>${it.truco ? `<p><span class="lab">${t.remember}</span> ${esc(it.truco)}</p>` : ""}${it.confusion ? `<p><span class="lab">${t.mixup}</span> ${esc(it.confusion)}</p>` : ""}</div>`;
+  const ask = it.tipo === "vf" ? t.lookTF.replace("{v}", it.correcta ? t.tru : t.fal) : t.lookMC;
+  const shown = L.tries >= 3 ? `<p class="lab">${t.reveal}</p><p><mark>${esc(it.tipo === "opcion" ? it.opciones[it.correcta] : it.por_que)}</mark></p>` : "";
+  return `<div class="look"><p class="ant" style="font-size:20px">${t.saved}</p><p>${ask}</p>
+    ${L.tries >= 2 && it.pista ? `<div class="hint"><span class="lab">Pista:</span> ${esc(it.pista)}</div>` : ""}${shown}
+    <input type="text" id="lookin" placeholder="${t.lookPh}" value="${esc(L.text || "")}" autocomplete="off">
+    ${L.tries && !L.done ? `<p class="small">${t.notYet}</p>` : ""}
+    <div class="row"><button class="btn main" id="lookb">${t.register}</button></div></div>`;
+}
+function cortaFB(P) {
+  const it = P.it, t = T(it), all = it.elementos, have = all.filter(e => P.hitIds.includes(e.idea)), miss = all.filter(e => !P.hitIds.includes(e.idea));
+  const haveH = have.length ? `<p class="lab">${t.youHave}</p><ul>${have.map(e => `<li>${esc(e.idea)}</li>`).join("")}</ul>` : `<p class="lab">${t.noneYet}</p>`;
+  if (!miss.length) return `<div class="fb good"><div class="h">${t.fullMarks}</div>${haveH}<p><span class="lab">${t.model}</span> ${esc(it.respuesta_modelo)}</p></div>`;
+  if (P.stage === 1) return `<div class="fb mid">${haveH}${have.length ? `<p class="lab">${t.addMore}</p>` : ""}<ul>${miss.map(e => `<li>${esc(e.idea)}</li>`).join("")}</ul>
+      <textarea id="addin" placeholder="${t.addPh}">${esc(P.add)}</textarea><div class="row"><button class="btn main" id="addb">${t.addBtn}</button></div></div>`;
+  it._missing = miss;
+  return `<div class="fb mid">${haveH}<p><span class="lab">${t.model}</span> ${esc(it.respuesta_modelo)}</p></div>` + (P.look && P.look.done ? `<div class="fb good"><div class="h">${t.registered}</div></div>` : `<div class="look"><p>${t.lookMC}</p><p class="small">${miss.map(e => esc(e.idea)).join(" · ")}</p><input type="text" id="lookin" placeholder="${t.lookPh}" value="${esc(P.look && P.look.text || "")}">${P.look && P.look.tries ? `<p class="small">${t.notYet}</p>` : ""}<div class="row"><button class="btn main" id="lookb">${t.register}</button></div></div>`);
+}
+function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
+  const it = P.it;
+  root.querySelectorAll("[data-opt]").forEach(b => b.onclick = () => { P.choice = +b.dataset.opt; rerender(); });
+  root.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { P.choice = b.dataset.tf === "true"; rerender(); });
+  const ta = $("#ans", root); if (ta) ta.oninput = () => P.ans = ta.value;
+  const h = $("#hintb", root); if (h) h.onclick = () => { P.hint = true; rerender(); };
+  const sk = $("#skip", root); if (sk) sk.onclick = onSkip;
+  const nx = $("#next", root); if (nx) nx.onclick = onNext;
+  const ck = $("#check", root);
+  if (ck) ck.onclick = () => {
+    if (it.tipo === "corta") {
+      if (!P.ans.trim()) { ta.focus(); return; }
+      P.done = true; P.hitIds = hits(it, P.ans).map(e => e.idea); P.first = P.hitIds.length; P.stage = P.hitIds.length === it.elementos.length ? 3 : 1;
+      if (P.stage === 3) { record(it, 1, P.hint); onDone(true); }
+      S.cortas[it.id] = (S.cortas[it.id] || []).concat([{ ts: now(), txt: P.ans.trim(), ideas: P.first + "/" + it.elementos.length }]).slice(-3); save();
+      rerender(); return;
+    }
+    P.done = true; P.ok = P.choice === it.correcta;
+    record(it, P.ok ? 1 : 0, P.hint);
+    if (!P.ok) { P.look = { tries: 0, done: false }; if (!S.pend.includes(it.id)) S.pend.push(it.id); save(); }
+    onDone(P.ok); rerender();
+  };
+  const ab = $("#addb", root);
+  if (ab) { const ai = $("#addin", root); ai.oninput = () => P.add = ai.value;
+    ab.onclick = () => { const more = hits(it, P.ans + " " + P.add).map(e => e.idea); const extra = more.length - P.first; P.hitIds = more; P.stage = 2;
+      const sc = (P.first + .75 * Math.max(0, extra)) / it.elementos.length; record(it, sc, P.hint);
+      if (more.length < it.elementos.length) { P.look = { tries: 0, done: false }; if (!S.pend.includes(it.id)) S.pend.push(it.id); save(); }
+      onDone(sc >= .99); rerender(); }; }
+  const lb = $("#lookb", root);
+  if (lb) { const li = $("#lookin", root); li.oninput = () => P.look.text = li.value; li.onkeydown = e => { if (e.key === "Enter") lb.click(); };
+    lb.onclick = () => { const txt = (P.look.text || "").trim(); if (!txt) { li.focus(); return; }
+      if (lookupOK(it, txt)) { P.look.done = true; S.pend = S.pend.filter(x => x !== it.id); S.busq.push({ ts: now(), id: it.id, m: it._m, txt }); if (S.busq.length > 600) S.busq.shift(); save(); }
+      else P.look.tries++;
+      rerender(); }; }
+}
+
+/* ---------- navegación ---------- */
+const ICON = { hoy: '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>', repaso: '<path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M5 15a8 8 0 0 0 14 2M19 9A8 8 0 0 0 5 7"/>', materias: '<rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>', ficha: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', manager: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>' };
+const TABS = [["hoy", "Hoy"], ["repaso", "Repaso"], ["materias", "Materias"], ["ficha", "Mi ficha"], ["manager", "Manager"]];
+let VIEW = "hoy";
+function go(v) { VIEW = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo({ top: 0 }); }
+function render() {
+  const main = ["tanda", "agenda", "mision"].includes(VIEW) ? "hoy" : VIEW === "materia" ? "materias" : VIEW;
+  $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-go="${k}" ${main === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24">${ICON[k]}</svg>${n}</button>`).join("");
+  $("#tabs").querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  const v = $("#view");
+  ({ hoy: vHoy, tanda: vTanda, agenda: vAgenda, mision: vMision, repaso: vRepaso, materias: vMaterias, materia: vMateria, ficha: vFicha, manager: vManager }[VIEW] || vHoy)(v);
+}
+
+/* ---------- HOY ---------- */
+const TARJ = () => (S.remote && S.remote.tarjetas) || TARJETAS;
+function tarjeta(momento) { const c = TARJ().filter(t => t.momentos.includes(momento) || t.momentos.includes("cualquiera")); return c.length ? c[Math.floor(Math.random() * c.length)] : null; }
+function tarjetaHTML(c) { return `<section class="panel hero"><img class="av" src="${AV.mentor}" width="88" height="88" alt="Mentor 7"><div class="stack"><span class="tag">MENTOR 7 · ${c.clase === "cristiano" ? "¿Qué haría Cristiano?" : c.clase === "sabias" ? "¿Sabías que…?" : "Así lo hace " + esc(c.persona)}</span><p>${esc(c.dato)}</p><p class="lab">${esc(c.pregunta)}</p><p class="small muted">${esc(c.ref)}</p></div></section>`; }
+const daysTo = f => Math.round((new Date(f + "T00:00:00") - new Date(dayKey(now()) + "T00:00:00")) / DAY);
+const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+const subName = id => (SUBJECTS.find(x => x[0] === id) || [id, id])[1];
+function misiones() { const p = S.remote && S.remote.paquete; return p ? p.misiones : []; }
+function misActivas() { return misiones().filter(m => !(S.mis[m.id] && S.mis[m.id].fin)).sort((a, b) => (a.fecha_limite || "9999").localeCompare(b.fecha_limite || "9999") || (a.prioridad || 9) - (b.prioridad || 9)); }
+function proxExamen() { return S.agenda.examenes.filter(e => daysTo(e.fecha) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]; }
+function vHoy(v) {
+  const d = new Date(), last = S.log.length ? S.log[S.log.length - 1][0] : null;
+  const today = S.tandas.filter(t => dayKey(t.ts) === dayKey(now()));
+  const subs = Object.keys(BANKS).map(m => [m, dueCount(m)]).filter(x => x[1]);
+  const ex = proxExamen(), dx = ex ? daysTo(ex.fecha) : null;
+  const card = ex && dx <= 3 ? tarjeta("antes-examen") : last && now() - last > 3 * DAY ? tarjeta("sin-mision") : null;
+  const mis = misActivas().slice(0, 3);
+  const notas = ((S.remote && S.remote.paquete && S.remote.paquete.notas) || []).filter(n => !S.notas[n.id]);
+  const tareas = S.agenda.tareas.filter(t => !t.hecha).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3);
+  v.innerHTML = `
+  <section class="dark hero"><img class="av" src="${AV.tommy}" width="96" height="96" alt="Tu avatar"><div class="stack" style="gap:6px"><span class="tag">${d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}</span><h1>Hola, Súper</h1><p class="muted">${today.length ? "Ya pateaste tu tanda de hoy. Si quieres más, el repaso te espera." : "Tu siguiente sesión está lista. Empieza por la tanda de penales."}</p></div></section>
+  ${ex ? `<section class="card row between"><div class="stack" style="gap:2px"><span class="tag">Próximo partido</span><h2>${esc(subName(ex.materia))}</h2><p class="muted">${esc(ex.tema || "")} · ${fmtD(ex.fecha)}</p></div><div class="stack" style="align-items:flex-end;gap:6px"><span class="big" style="font-size:44px">${dx === 0 ? "HOY" : dx}</span><span class="small muted">${dx === 0 ? "" : dx === 1 ? "día" : "días"}</span>${BANKS[ex.materia] && dx <= 3 ? `<button class="btn main" data-tex="${ex.materia}">Tanda de ${esc(subName(ex.materia))}</button>` : ""}</div></section>` : ""}
+  ${S.pend.length ? `<section class="card stack"><h2>Jugadas por buscar · ${S.pend.length}</h2><p>Antes de cerrar, busca en tus apuntes estas respuestas y regístralas. Así la próxima vez entran.</p><div class="row"><button class="btn main" id="goPend">Buscar ahora</button></div></section>` : ""}
+  ${notas.length ? notas.slice(0, 2).map(n => `<section class="card stack"><span class="tag">Nota del entrenador · ${esc(subName(n.materia))}</span>${n.sobre ? `<p class="small muted">${esc(n.sobre)}</p>` : ""}<p><span class="lab">Lo que hiciste bien:</span> ${esc(n.lo_bueno)}</p>${n.para_agregar ? `<p><span class="lab">Para la próxima:</span> ${esc(n.para_agregar)}</p>` : ""}<div class="row"><button class="btn" data-nota="${esc(n.id)}">Leída</button></div></section>`).join("") : ""}
+  <section class="panel stack"><span class="tag">Entrenamiento diario · unos 4 minutos</span><h2>Tanda de penales</h2><p>Cinco disparos de repaso, de todas tus materias activas. Cada gol cuenta para tu ficha.</p>
+    <div class="score" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => `<span class="ball"></span>`).join("")}</div>
+    <div class="row"><button class="btn main" id="goTanda">${today.length ? "Patear otra tanda" : "Patear la tanda"}</button></div></section>
+  <section class="card stack"><div class="row between"><h2>Misiones de la semana</h2>${misiones().length ? `<span class="tag">${misiones().length - misActivas().length} de ${misiones().length} cumplidas</span>` : ""}</div>
+    ${mis.length ? mis.map(m => `<button class="opt" data-mis="${esc(m.id)}" style="flex-direction:column;align-items:stretch;gap:4px"><span class="tag">${esc(subName(m.materia))} · ${m.expectativa.minutos} min${m.fecha_limite ? " · para el " + fmtD(m.fecha_limite) : ""}</span><b>${esc(m.titulo)}</b>${S.mis[m.id] ? `<span class="pill" style="align-self:flex-start">En curso</span>` : ""}</button>`).join("") : `<p class="muted">${misiones().length ? "Cumpliste todas las misiones de la semana." : "Tus misiones llegan con el paquete de la semana."}</p>`}</section>
+  <div class="grid">
+    <section class="card stack"><div class="row between"><h3>Mi agenda</h3><button class="btn" id="goAg">Anotar</button></div>${tareas.length ? tareas.map(t => `<div class="row between"><span><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span><span class="pill ${daysTo(t.fecha) <= 1 ? "st1" : ""}">${daysTo(t.fecha) < 0 ? "vencida" : daysTo(t.fecha) === 0 ? "hoy" : fmtD(t.fecha)}</span></div>`).join("") : `<p class="muted">Anota aquí las tareas y los exámenes que te ponen en clase.</p>`}</section>
+    <section class="card stack"><h3>Repaso que toca hoy</h3>${subs.length ? subs.map(([m, n]) => `<div class="row between"><span>${esc(BANKS[m].materia.nombre)}</span><button class="btn" data-rep="${m}">${n} por repasar</button></div>`).join("") : `<p class="muted">Nada pendiente por ahora. Lo que repases hoy vuelve cuando toque.</p>`}</section>
+  </div>
+  ${card ? tarjetaHTML(card) : ""}`;
+  $("#goTanda").onclick = () => { TANDA = null; TANDA_M = null; go("tanda"); };
+  $("#goAg").onclick = () => go("agenda");
+  const gp = $("#goPend"); if (gp) gp.onclick = () => { REP.m = null; REP.mode = "pend"; REP.cur = null; go("repaso"); };
+  v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { REP.m = b.dataset.rep; REP.tema = ""; REP.mode = "smart"; REP.cur = null; go("repaso"); });
+  v.querySelectorAll("[data-tex]").forEach(b => b.onclick = () => { TANDA = null; TANDA_M = b.dataset.tex; go("tanda"); });
+  v.querySelectorAll("[data-mis]").forEach(b => b.onclick = () => { MIS = b.dataset.mis; go("mision"); });
+  v.querySelectorAll("[data-nota]").forEach(b => b.onclick = () => { S.notas[b.dataset.nota] = now(); save(); render(); });
+}
+
+/* ---------- AGENDA (la llena Tommy) ---------- */
+let AGT = "tarea";
+function vAgenda(v) {
+  const opts = SUBJECTS.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+  const T_ = S.agenda.tareas.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)), E_ = S.agenda.examenes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Hoy</button><h1>Mi agenda</h1><p class="muted">Anota lo que te ponen en clase apenas lo sepas. Lo que está escrito no se olvida.</p>
+    <div class="chips"><button class="chip" data-k="tarea" aria-pressed="${AGT === "tarea"}">Tarea</button><button class="chip" data-k="examen" aria-pressed="${AGT === "examen"}">Examen o quiz</button></div>
+    <form id="agf" class="stack"><label class="small">Materia<select id="agm" style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${opts}</select></label>
+      <label class="small">${AGT === "tarea" ? "Qué hay que entregar" : "Tema del examen"}<input type="text" id="agq" required></label>
+      <label class="small">${AGT === "tarea" ? "Fecha de entrega" : "Fecha del examen"}<input type="date" id="agd" required style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px"></label>
+      <div class="row"><button class="btn main" type="submit">Guardar</button></div></form></section>
+  <section class="card stack"><h2>Tareas</h2>${T_.length ? T_.map(t => `<div class="row between"><label class="row" style="gap:8px"><input type="checkbox" data-done="${t.id}" ${t.hecha ? "checked" : ""} style="width:22px;height:22px"><span${t.hecha ? ' style="text-decoration:line-through;color:var(--gris)"' : ""}><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span></label><span class="row" style="gap:4px"><span class="pill">${fmtD(t.fecha)}</span><button class="btn link" data-del="${t.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin tareas anotadas.</p>`}</section>
+  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${esc(e.tema)}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
+  $("#back").onclick = () => go("hoy");
+  v.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { AGT = b.dataset.k; render(); });
+  $("#agf").onsubmit = e => { e.preventDefault(); const m = $("#agm").value, q = $("#agq").value.trim(), f = $("#agd").value; if (!q || !f) return;
+    const id = "a" + now().toString(36);
+    if (AGT === "tarea") S.agenda.tareas.push({ id, materia: m, que: q, fecha: f, anotada: now(), hecha: false }); else S.agenda.examenes.push({ id, materia: m, tema: q, fecha: f, anotada: now() });
+    save(); render(); };
+  v.querySelectorAll("[data-done]").forEach(c => c.onchange = () => { const t = S.agenda.tareas.find(x => x.id === c.dataset.done); t.hecha = c.checked; t.hecha_ts = c.checked ? now() : null; save(); render(); });
+  v.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.agenda.tareas = S.agenda.tareas.filter(x => x.id !== b.dataset.del); save(); render(); });
+  v.querySelectorAll("[data-delx]").forEach(b => b.onclick = () => { S.agenda.examenes = S.agenda.examenes.filter(x => x.id !== b.dataset.delx); save(); render(); });
+}
+
+/* ---------- MISIÓN ---------- */
+let MIS = null;
+const EVID = { "papel-foto": "Hazlo a mano en papel. Al terminar, tómale una foto y súbela a tu carpeta de Drive (2 Mis trabajos) o déjala en Por ordenar.", "video60": "Graba un video de 60 segundos explicándolo con tus palabras y súbelo a tu carpeta de Drive.", "en-app": "Escríbelo aquí mismo, en el cuadro de abajo.", "explicar-papa": "Explícaselo a tu manager en cinco minutos. Él marca la misión como explicada en la revisión." };
+function vMision(v) {
+  const m = misiones().find(x => x.id === MIS); if (!m) return go("hoy");
+  const st = S.mis[m.id] = S.mis[m.id] || { inicio: now(), pistas: 0, texto: "", auto: null, fin: null };
+  const hechas = Object.entries(S.mis).filter(([id, x]) => x.fin && misiones().some(y => y.id === id && y.materia === m.materia)).length;
+  const g = m.guia || {}, nivel = hechas === 0 && g.modelo ? "modelo" : hechas < 3 && g.plantilla ? "plantilla" : "instruccion";
+  const guia = g[nivel] || g.instruccion || g.plantilla || g.modelo || "";
+  const crit = (m.rubrica && m.rubrica.criterios) || [];
+  const pistas = (m.pistas || []).slice(0, st.pistas);
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Hoy</button><span class="tag">${esc(subName(m.materia))} · Misión</span><h1>${esc(m.titulo)}</h1></section>
+  <section class="panel stack"><span class="tag">1 · Expectativa</span><p><span class="lab">Qué produces:</span> ${esc(m.expectativa.produce)}</p>${m.expectativa.buen_resultado ? `<p><span class="lab">Cómo se ve bien hecho:</span> ${esc(m.expectativa.buen_resultado)}</p>` : ""}<p><span class="lab">Tiempo:</span> ${m.expectativa.minutos} minutos${m.fecha_limite ? ` · para el ${fmtD(m.fecha_limite)}` : ""}</p>
+    ${crit.length ? `<p class="lab">Con qué se evalúa:</p><ul>${crit.map(c => `<li>${esc(c.nombre)} (${c.puntos}): ${esc(c.logrado || "")}</li>`).join("")}</ul>` : ""}</section>
+  <section class="card stack"><span class="tag">2 · Guía · ${nivel === "modelo" ? "ejemplo completo" : nivel === "plantilla" ? "plantilla a medias" : "solo la instrucción"}</span><p style="white-space:pre-wrap">${esc(guia)}</p>
+    ${pistas.map(p => `<div class="hint"><span class="lab">Pista:</span> ${esc(p.texto)}</div>`).join("")}
+    ${(m.pistas || []).length > st.pistas ? `<div class="row"><button class="btn link" id="pista">Ver pista (−${m.pistas[st.pistas].costo || 25} %)</button></div>` : ""}
+    <p><span class="lab">Cómo lo entregas:</span> ${EVID[m.evidencia] || ""}</p>
+    ${m.evidencia === "en-app" ? `<textarea id="mt" style="min-height:160px">${esc(st.texto)}</textarea>` : ""}</section>
+  <section class="card stack"><span class="tag">3 · Evaluación</span>${st.fin ? `<div class="fb good"><div class="h">Misión cumplida</div><p>Tu autoevaluación: ${st.autoTotal} de ${m.rubrica ? m.rubrica.total : "–"}. Tu tutor la revisa con la misma rúbrica y comparan las dos notas en la revisión del partido.</p></div>`
+    : crit.length ? `<p>Cuando termines, califícate con la rúbrica. Sé honesto: sirve para ver qué entrenar.</p>${crit.map((c, i) => `<label class="stack" style="gap:4px"><span><b>${esc(c.nombre)}</b> <span class="muted small">(0 a ${c.puntos})</span></span><input type="range" min="0" max="${c.puntos}" step="0.5" value="${st.auto ? st.auto[i] : 0}" data-cr="${i}" style="width:100%"><span class="small" id="crv${i}">${st.auto ? st.auto[i] : 0}</span></label>`).join("")}<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`
+    : `<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`}</section>`;
+  $("#back").onclick = () => go("hoy");
+  const pb = $("#pista"); if (pb) pb.onclick = () => { st.pistas++; save(); render(); };
+  const mt = $("#mt"); if (mt) mt.oninput = () => { st.texto = mt.value; save(); };
+  st.auto = st.auto || crit.map(() => 0);
+  v.querySelectorAll("[data-cr]").forEach(r => r.oninput = () => { st.auto[+r.dataset.cr] = +r.value; $("#crv" + r.dataset.cr).textContent = r.value; save(); });
+  const fb = $("#fin"); if (fb) fb.onclick = () => { st.fin = now(); st.autoTotal = st.auto.reduce((a, x) => a + x, 0); save();
+    const low = m.rubrica && st.autoTotal / m.rubrica.total < .5; render(); if (low) { const c = tarjeta("autoevaluacion-baja"); if (c) v.insertAdjacentHTML("beforeend", tarjetaHTML(c)); } };
+}
+
+/* ---------- contenido remoto (carpeta contenido/ del repositorio) ---------- */
+async function fetchContent() {
+  if (!/^https?:$/.test(location.protocol) || location.hostname.endsWith("claude.ai") || location.hostname.endsWith("claudeusercontent.com")) return;
+  try {
+    const get = async f => { const r = await fetch("contenido/" + f, { cache: "no-store" }); if (!r.ok) throw new Error(f + ": " + r.status); return r.json(); };
+    const idx = await get("indice.json");
+    if (S.remote && S.remote.actualizado === idx.actualizado) return;
+    const rem = { actualizado: idx.actualizado, bancos: {}, tarjetas: null, paquete: null, avisos: [] };
+    for (const f of idx.bancos || []) { try { const b = await get(f); const r = validateBank(b); if (r.ok) rem.bancos[b.materia.id] = b; else rem.avisos.push(f + ": " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    if (idx.tarjetas) { try { const t = await get(idx.tarjetas); const r = validateTarjetas(t); if (r.ok) rem.tarjetas = t.tarjetas; else rem.avisos.push("Tarjetas: " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    if (idx.paquete) { try { const p = await get(idx.paquete); const r = validatePaquete(p); if (r.ok) rem.paquete = p; else rem.avisos.push("Paquete: " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    const old = S.remote || {};
+    if (!rem.tarjetas) rem.tarjetas = old.tarjetas || null;
+    if (!rem.paquete) rem.paquete = old.paquete || null;
+    for (const id in old.bancos || {}) if (!rem.bancos[id]) rem.bancos[id] = old.bancos[id];
+    S.remote = rem; save(); loadBanks(); render();
+  } catch (e) { /* sin conexión o sin contenido: se usa lo guardado */ }
+}
+
+/* ---------- TANDA DE PENALES ---------- */
+let TANDA = null, TANDA_M = null;
+function newTanda() {
+  const cands = pool(TANDA_M, null, ["opcion", "vf"]); const picked = [];
+  const bySub = {}; cands.forEach(it => (bySub[it._m] = bySub[it._m] || []).push(it));
+  const subs = shuffle(Object.keys(bySub));
+  for (let i = 0; picked.length < 5 && i < 25; i++) { const m = subs[i % subs.length]; const it = pick(bySub[m].filter(x => !picked.includes(x)), "smart"); if (it) picked.push(it); }
+  return { items: picked, i: 0, res: [], P: newPlay(picked[0]), end: false, ts: now() };
+}
+function vTanda(v) {
+  if (!TANDA) TANDA = newTanda();
+  const Tn = TANDA;
+  if (!Tn.items.length) { v.innerHTML = `<section class="card empty">Todavía no hay bancos cargados.</section>`; return; }
+  const balls = Tn.items.map((_, i) => { const r = Tn.res[i]; return `<span class="ball ${r === true ? "gol" : r === false ? "atajada" : i === Tn.i && !Tn.end ? "now" : ""}">${r === true ? "GOL" : i + 1}</span>`; }).join("");
+  if (Tn.end) {
+    const g = Tn.res.filter(Boolean).length;
+    v.innerHTML = `<section class="panel stack"><span class="tag">Tanda terminada</span><h1 class="big">${g} de ${Tn.items.length}</h1><div class="score">${balls}</div>
+      <p>${g === Tn.items.length ? "Tanda perfecta. Esa constancia es la que se entrena." : g ? `Metiste ${g}. Las que te atajaron ya las buscaste y registraste: vuelven pronto para que entren.` : "Hoy el arquero estuvo fino. Ya buscaste cada respuesta: mañana vuelven y entran."}</p>
+      <p class="muted small">Racha: ${streak()} ${streak() === 1 ? "día" : "días seguidos"}.</p>
+      <div class="row"><button class="btn main" id="again">Otra tanda</button><button class="btn inv" id="home">Volver a Hoy</button></div></section>`;
+    $("#again").onclick = () => { TANDA = null; render(); };
+    $("#home").onclick = () => go("hoy");
+    return;
+  }
+  v.innerHTML = `<section class="panel stack"><div class="row between"><h2>Tanda de penales</h2><span class="tag">Disparo ${Tn.i + 1} de ${Tn.items.length}</span></div><div class="score">${balls}</div></section><section class="card stack" id="play"></section>`;
+  const root = $("#play");
+  const rr = () => { root.innerHTML = playHTML(Tn.P, "tanda"); bindPlay(Tn.P, root, rr, ok => { Tn.res[Tn.i] = ok; const bs = v.querySelectorAll(".ball")[Tn.i]; if (bs) { bs.className = "ball " + (ok ? "gol" : "atajada"); bs.textContent = ok ? "GOL" : Tn.i + 1; } },
+    () => { Tn.i++; if (Tn.i >= Tn.items.length) { Tn.end = true; S.tandas.push({ ts: Tn.ts, goles: Tn.res.filter(Boolean).length, n: Tn.items.length }); if (S.tandas.length > 400) S.tandas.shift(); save(); } else Tn.P = newPlay(Tn.items[Tn.i]); render(); }, () => {}); };
+  rr();
+}
+
+/* ---------- REPASO ---------- */
+const REP = { m: null, tema: "", mode: "smart", tipos: ["opcion", "vf", "corta"], cur: null, n: 0, ok: 0 };
+function vRepaso(v) {
+  const subs = Object.keys(BANKS);
+  if (!REP.m && REP.mode !== "pend") REP.m = subs[0] || null;
+  let list;
+  if (REP.mode === "pend") list = S.pend.map(id => ITEMS[id]).filter(Boolean);
+  else list = pool(REP.m, REP.tema, REP.tipos);
+  if (!REP.cur) REP.cur = REP.mode === "pend" ? newPlay(list[0]) : newPlay(pick(list, REP.mode, null));
+  const b = REP.m ? BANKS[REP.m] : null;
+  const head = `<section class="card stack"><div class="row between"><h1>Repaso</h1><span class="tag">Esta sesión: ${REP.ok} de ${REP.n}</span></div>
+    <div class="chips">${subs.map(m => `<button class="chip" data-m="${m}" aria-pressed="${REP.mode !== "pend" && REP.m === m}">${esc(BANKS[m].materia.nombre)}</button>`).join("")}<button class="chip" data-pend aria-pressed="${REP.mode === "pend"}">Por buscar · ${S.pend.length}</button></div>
+    ${REP.mode !== "pend" && b ? `<div class="chips"><button class="chip" data-t="" aria-pressed="${!REP.tema}">Todos los temas</button>${b.temas.map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${REP.tema === t.id}">${esc(t.corto)}</button>`).join("")}</div>
+    <div class="chips">${[["opcion", "Opción múltiple"], ["vf", "Verdadero o falso"], ["corta", "Respuesta corta"]].map(([k, n]) => `<button class="chip" data-ty="${k}" aria-pressed="${REP.tipos.includes(k)}">${n}</button>`).join("")}<button class="chip" data-mode aria-pressed="${REP.mode === "missed"}">Solo las que fallé</button></div>` : ""}</section>`;
+  const tail = `<div class="row between"><span class="muted small">${S.pend.length ? `Para cerrar la sesión te faltan ${S.pend.length} por buscar.` : "Puedes cerrar cuando quieras."}</span><button class="btn" id="close" ${S.pend.length ? "disabled" : ""}>Cerrar sesión</button></div>`;
+  v.innerHTML = head + (REP.cur ? `<section class="card stack" id="play"></section>` : `<section class="card empty">${REP.mode === "pend" ? "No tienes nada por buscar. Bien jugado." : "No hay preguntas con este filtro."}</section>`) + tail;
+  v.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { REP.m = x.dataset.m; REP.tema = ""; if (REP.mode === "pend") REP.mode = "smart"; REP.cur = null; render(); });
+  const pb = v.querySelector("[data-pend]"); if (pb) pb.onclick = () => { REP.mode = "pend"; REP.cur = null; render(); };
+  v.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { REP.tema = x.dataset.t; REP.cur = null; render(); });
+  v.querySelectorAll("[data-ty]").forEach(x => x.onclick = () => { const k = x.dataset.ty; REP.tipos = REP.tipos.includes(k) ? REP.tipos.filter(y => y !== k) : REP.tipos.concat(k); if (!REP.tipos.length) REP.tipos = [k]; REP.cur = null; render(); });
+  const md = v.querySelector("[data-mode]"); if (md) md.onclick = () => { REP.mode = REP.mode === "missed" ? "smart" : "missed"; REP.cur = null; render(); };
+  $("#close").onclick = () => { REP.n = 0; REP.ok = 0; REP.cur = null; go("hoy"); };
+  if (!REP.cur) return;
+  const root = $("#play");
+  const P = REP.cur;
+  if (REP.mode === "pend" && !P.done) { P.done = true; P.ok = false; P.look = { tries: 0, done: false }; if (P.it.tipo === "corta") { P.hitIds = []; P.stage = 2; P.it._missing = P.it.elementos; } }
+  const rr = () => { root.innerHTML = playHTML(P, "rep"); bindPlay(P, root, rr, ok => { REP.n++; if (ok) REP.ok++; }, () => { REP.cur = null; render(); }, () => { REP.cur = null; render(); }); };
+  rr();
+}
+
+/* ---------- MATERIAS ---------- */
+let MAT = null;
+function vMaterias(v) {
+  v.innerHTML = `<section class="card stack"><h1>Materias</h1><p class="muted">Cada materia se entrena con su propio método. Las que todavía no tienen banco se activan cuando llegue su material.</p></section>
+  <div class="grid">${SUBJECTS.map(([id, n, lang]) => { const b = BANKS[id]; if (!b) return `<section class="card stack"><h3>${esc(n)}</h3><span class="pill">Banco en preparación</span></section>`;
+    const m = mastery(id), st = stOf(m.p);
+    return `<section class="card stack"><div class="row between"><h3>${esc(n)}</h3><span class="pill st${st}">${ST_T[st]}</span></div><div class="meter"><div class="st${st}" style="width:${m.total ? m.done / m.total * 100 : 0}%"></div></div><p class="small muted">${m.done} de ${m.total} preguntas trabajadas · dominio ${pct(m.p)} · se estudia en ${lang === "en" ? "inglés" : lang === "fr" ? "francés" : "español"}</p><div class="row"><button class="btn main" data-open="${id}">Entrar</button></div></section>`; }).join("")}</div>`;
+  v.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { MAT = b.dataset.open; go("materia"); });
+}
+function vMateria(v) {
+  const b = BANKS[MAT]; if (!b) return go("materias");
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Materias</button><h1>${esc(b.materia.nombre)}</h1><p class="muted">Toca un tema para repasarlo.</p></section>
+  <section class="card stack">${b.temas.map(t => { const m = mastery(MAT, t.id), st = stOf(m.p); return `<button class="opt" data-tema="${t.id}" style="flex-direction:column;align-items:stretch"><div class="row between"><b>${esc(t.nombre)}</b><span class="pill st${st}">${ST_T[st]} · ${pct(m.p)}</span></div><div class="meter"><div class="st${st}" style="width:${m.total ? m.done / m.total * 100 : 0}%"></div></div><span class="small muted">${m.done} de ${m.total} trabajadas</span></button>`; }).join("")}</section>`;
+  $("#back").onclick = () => go("materias");
+  v.querySelectorAll("[data-tema]").forEach(x => x.onclick = () => { REP.m = MAT; REP.tema = x.dataset.tema; REP.mode = "smart"; REP.cur = null; go("repaso"); });
+}
+
+/* ---------- FICHA ---------- */
+function vFicha(v) {
+  const goles = S.tandas.reduce((a, t) => a + t.goles, 0), tiros = S.tandas.reduce((a, t) => a + t.n, 0);
+  const dom = Object.values(S.q).filter(r => r.b >= 4).length;
+  v.innerHTML = `<section class="dark hero"><img class="av" src="${AV.tommy}" width="150" height="150" alt="Tu avatar"><div class="stack" style="gap:8px"><span class="tag">Ficha de jugador</span><h1 class="big">Súper</h1><div class="row"><span class="num" style="font-size:20px;padding:2px 10px">10</span><span class="muted small">Tu grado, no tu nota</span></div><span class="pill" style="align-self:flex-start">Etapa 1 · Jugador en entrenamiento</span><p class="small muted">Las reglas para subir de etapa las acuerdas con tu manager.</p></div></section>
+  <div class="tiles">
+    <div class="tile"><div class="v">${streak()}</div><div class="l">días seguidos</div></div>
+    <div class="tile"><div class="v">${goles}<span class="small muted"> / ${tiros}</span></div><div class="l">goles en tandas</div></div>
+    <div class="tile"><div class="v">${Object.keys(S.q).length}</div><div class="l">preguntas trabajadas</div></div>
+    <div class="tile"><div class="v">${dom}</div><div class="l">en caja 4 o 5</div></div>
+    <div class="tile"><div class="v">${S.busq.length}</div><div class="l">respuestas que buscaste</div></div>
+  </div>
+  <section class="card stack"><h2>Por materia</h2>${Object.keys(BANKS).map(m => { const x = mastery(m), st = stOf(x.p); return `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(BANKS[m].materia.nombre)}</b><span class="pill st${st}">${ST_T[st]}</span></div><div class="meter"><div class="st${st}" style="width:${x.p ?? 0}%"></div></div></div>`; }).join("")}</section>`;
+}
+
+/* ---------- MANAGER (papá) ---------- */
+let UNLOCK = false, MSG = "", CONFIRM = false;
+function results(days = 7) {
+  const from = now() - days * DAY, log = S.log.filter(l => l[0] >= from);
+  const porMat = {};
+  for (const m in BANKS) porMat[m] = { materia: BANKS[m].materia.nombre, dominio: mastery(m).p, temas: Object.fromEntries(BANKS[m].temas.map(t => [t.id, mastery(m, t.id).p])) };
+  return { formato: "el-capitan-resultados", version: 1, app: VERSION, generado: new Date().toISOString(), desde: new Date(from).toISOString(), equipo: S.device || "",
+    resumen: { respuestas: log.length, acierto: log.length ? Math.round(log.reduce((a, l) => a + l[4], 0) / log.length) : null, dias_activos: new Set(log.map(l => dayKey(l[0]))).size, racha: streak(), tandas: S.tandas.filter(t => t.ts >= from).length, por_buscar: S.pend.length },
+    por_materia: porMat,
+    respuestas: log.map(l => ({ fecha: new Date(l[0]).toISOString(), id: l[1], materia: l[2], tema: l[3], puntaje: l[4], tipo: l[5] })),
+    cortas: Object.entries(S.cortas).flatMap(([id, a]) => a.filter(x => x.ts >= from).map(x => ({ id, fecha: new Date(x.ts).toISOString(), texto: x.txt, ideas: x.ideas, pregunta: ITEMS[id] ? ITEMS[id].pregunta : "" }))),
+    busquedas: S.busq.filter(b => b.ts >= from).map(b => ({ id: b.id, materia: b.m, fecha: new Date(b.ts).toISOString(), texto: b.txt })),
+    tandas: S.tandas.filter(t => t.ts >= from),
+    agenda: { tareas: S.agenda.tareas.map(t => Object.assign({}, t, { anotada: new Date(t.anotada).toISOString() })), examenes: S.agenda.examenes.map(e => Object.assign({}, e, { anotada: new Date(e.anotada).toISOString() })) },
+    misiones: Object.entries(S.mis).map(([id, x]) => { const m = misiones().find(y => y.id === id); return { id, materia: m ? m.materia : "", titulo: m ? m.titulo : "", inicio: new Date(x.inicio).toISOString(), cumplida: x.fin ? new Date(x.fin).toISOString() : null, autoevaluacion: x.fin ? x.autoTotal : null, total: m && m.rubrica ? m.rubrica.total : null, por_criterio: x.auto, pistas: x.pistas, texto: x.texto || "" }; }),
+    notas_leidas: Object.keys(S.notas) };
+}
+function offerFile(name, obj) {
+  const txt = JSON.stringify(obj, null, 1);
+  try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+  return txt;
+}
+function merge(o) {
+  if (!o || o.formato !== "el-capitan-progreso") throw new Error("Ese archivo no es un progreso de El Capitán.");
+  const p = o.progreso;
+  for (const id in p.q) { const a = S.q[id], b = p.q[id]; if (!a || (b.ts || 0) > (a.ts || 0)) S.q[id] = b; }
+  const k = l => l[0] + "|" + l[1]; const seen = new Set(S.log.map(k)); p.log.forEach(l => { if (!seen.has(k(l))) S.log.push(l); }); S.log.sort((a, b) => a[0] - b[0]);
+  const ts = new Set(S.tandas.map(t => t.ts)); p.tandas.forEach(t => { if (!ts.has(t.ts)) S.tandas.push(t); }); S.tandas.sort((a, b) => a.ts - b.ts);
+  const bs = new Set(S.busq.map(b => b.ts + b.id)); p.busq.forEach(b => { if (!bs.has(b.ts + b.id)) S.busq.push(b); });
+  for (const id in p.cortas) S.cortas[id] = (S.cortas[id] || []).concat(p.cortas[id].filter(x => !(S.cortas[id] || []).some(y => y.ts === x.ts))).slice(-3);
+  S.pend = [...new Set(S.pend.concat(p.pend))].filter(id => !S.busq.some(b => b.id === id && b.ts > (S.q[id] || {}).ts));
+  save();
+}
+function vManager(v) {
+  if (!UNLOCK) {
+    const first = !S.pin;
+    v.innerHTML = `<section class="card stack" style="max-width:440px"><img class="av" src="${AV.manager}" width="88" height="88" alt="Manager"><h1>Espacio del manager</h1><p>${first ? "Primera vez: crea un PIN de 4 números. Sirve para separar este espacio, no es una clave de seguridad." : "Este espacio es de papá. Escribe el PIN."}</p>
+      <input type="password" inputmode="numeric" maxlength="4" id="pin" placeholder="PIN"><p class="small" style="color:var(--rojo)">${esc(MSG)}</p><div class="row"><button class="btn main" id="pinb">${first ? "Crear PIN" : "Entrar"}</button></div></section>`;
+    MSG = "";
+    $("#pinb").onclick = () => { const p = $("#pin").value.trim(); if (!/^\d{4}$/.test(p)) { MSG = "El PIN son 4 números."; return render(); } if (first) { S.pin = p; save(); UNLOCK = true; } else if (p === S.pin) UNLOCK = true; else MSG = "Ese no es el PIN."; render(); };
+    $("#pin").onkeydown = e => { if (e.key === "Enter") $("#pinb").click(); };
+    return;
+  }
+  const R = results(7), r = R.resumen;
+  const missed = Object.entries(S.q).filter(([id, x]) => x.s < 1 && ITEMS[id]).sort((a, b) => a[1].c / a[1].n - b[1].c / b[1].n || b[1].n - a[1].n).slice(0, 8);
+  const ans = it => it.tipo === "opcion" ? it.opciones[it.correcta] : it.tipo === "vf" ? (it.correcta ? "Verdadero" : "Falso") : it.respuesta_modelo;
+  v.innerHTML = `<section class="dark row between"><div class="stack" style="gap:4px"><span class="tag">Espacio del manager</span><h1>La semana de Súper</h1></div><button class="btn inv" id="lock">Cerrar</button></section>
+  <div class="tiles">
+    <div class="tile"><div class="v">${r.respuestas}</div><div class="l">respuestas en 7 días</div></div>
+    <div class="tile"><div class="v">${r.acierto == null ? "–" : r.acierto + " %"}</div><div class="l">acierto</div></div>
+    <div class="tile"><div class="v">${r.dias_activos}</div><div class="l">días activos</div></div>
+    <div class="tile"><div class="v">${r.tandas}</div><div class="l">tandas</div></div>
+    <div class="tile"><div class="v">${r.por_buscar}</div><div class="l">por buscar</div></div>
+  </div>
+  <section class="card stack"><h2>Dominio por materia</h2><p class="small muted">Escala del proyecto: menos de 65 pierde, 65 a 80 en riesgo, más de 80 aprueba. Es dominio de la práctica, no la nota del colegio.</p>
+    ${Object.values(R.por_materia).map(m => `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(m.materia)}</b><span class="pill st${stOf(m.dominio)}">${ST_P[stOf(m.dominio)]} · ${pct(m.dominio)}</span></div><div class="meter"><div class="st${stOf(m.dominio)}" style="width:${m.dominio ?? 0}%"></div></div></div>`).join("")}</section>
+  <section class="card stack"><h2>Lo que más hay que entrenar</h2>${missed.length ? `<div class="scroll"><table><thead><tr><th>Pregunta</th><th>Bien</th><th>Respuesta</th></tr></thead><tbody>${missed.map(([id, x]) => { const it = ITEMS[id]; return `<tr><td>${esc(it.pregunta || it.afirmacion)}</td><td>${x.c}/${x.n}</td><td>${esc(ans(it))}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted">Sin datos todavía.</p>`}</section>
+  <section class="card stack"><h2>Respuestas cortas de la semana</h2><p class="small muted">Para evaluarlas juntos en la sala de revisión o en el chat de la materia.</p>${R.cortas.length ? R.cortas.slice(-8).reverse().map(c => `<div class="stack" style="gap:2px"><b class="small">${esc(c.pregunta)}</b><p>${esc(c.texto)}</p><span class="small muted">Ideas: ${esc(c.ideas)}</span></div>`).join("<hr style='border:0;border-top:1px solid var(--linea)'>") : `<p class="muted">Ninguna esta semana.</p>`}</section>
+  <section class="card stack"><h2>Archivo de la semana</h2><p>Genera "App - Resultados - ${dayKey(now())}.json". Súbelo a la carpeta Por ordenar de Drive o al chat de cada materia. Si no se descarga solo, usa Copiar.</p>
+    <div class="row"><button class="btn main" id="exp">Exportar resultados</button><button class="btn" id="expc">Copiar</button></div><p class="small" id="expmsg"></p></section>
+  <section class="card stack"><h2>Pasar al otro equipo</h2><p>Exporta el progreso de este equipo y cárgalo en el otro. Se combina pregunta por pregunta y se queda con lo más reciente.</p>
+    <label class="small">Nombre de este equipo <input type="text" id="dev" value="${esc(S.device)}" placeholder="iPad o Acer"></label>
+    <div class="row"><button class="btn" id="pexp">Exportar progreso</button><button class="btn" id="pexpc">Copiar progreso</button><label class="btn" style="display:inline-flex;align-items:center">Cargar progreso<input type="file" id="pimp" accept=".json,application/json" hidden></label></div>
+    <details><summary class="small">Pegar en vez de cargar archivo</summary><textarea id="ppaste" placeholder="Pega aquí el progreso"></textarea><button class="btn" id="ppasteb">Combinar</button></details><p class="small" id="pmsg"></p></section>
+  <section class="card stack"><h2>Contenido</h2><p class="small">${S.remote ? `Última actualización desde la carpeta de contenido: ${esc(S.remote.actualizado)}. Bancos: ${Object.keys(S.remote.bancos).length}. Tarjetas: ${S.remote.tarjetas ? S.remote.tarjetas.length : 0}. Misiones de la semana: ${S.remote.paquete ? S.remote.paquete.misiones.length : 0}.` : "Todavía no ha llegado contenido de la carpeta. Se actualiza sola cuando la app se abre con internet."}</p>${S.remote && S.remote.avisos.length ? `<div class="warn small">${S.remote.avisos.map(esc).join("<br>")}</div>` : ""}
+    <p class="small muted">Tareas anotadas por Súper: ${S.agenda.tareas.length} · exámenes: ${S.agenda.examenes.length}. El cotejo con el colegio se hace en la sala de revisión.</p></section>
+  <section class="card stack"><h2>Bancos</h2>${Object.values(BANKS).map(b => `<div class="stack" style="gap:2px"><b>${esc(b.materia.nombre)}</b><span class="small muted">${b.items.length} ítems · ${esc(Object.values(b._v.counts).join(" · "))}${b._v.warnings.length ? ` · ${b._v.warnings.length} avisos de calidad (opciones correctas más largas que las demás)` : ""}</span></div>`).join("")}
+    <p class="small">Cargar un banco de prueba en este equipo (formato de "Formato del banco.md"):</p>
+    <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Cargar banco<input type="file" id="bimp" accept=".json,application/json" hidden></label>${Object.keys(S.extra).length ? `<button class="btn link" id="bclear">Quitar bancos de prueba</button>` : ""}</div><div id="bmsg"></div></section>
+  <section class="card stack"><h2>Ajustes</h2><div class="row"><button class="btn" id="chpin">Cambiar PIN</button>${CONFIRM ? `<span class="warn">¿Borrar todo el progreso de este equipo? No se puede deshacer. <button class="btn red" id="rsy">Borrar</button> <button class="btn link" id="rsn">Cancelar</button></span>` : `<button class="btn link" id="rs">Borrar progreso</button>`}</div><p class="small muted">${VERSION}</p></section>`;
+  $("#lock").onclick = () => { UNLOCK = false; go("hoy"); };
+  const fname = "App - Resultados - " + dayKey(now()) + ".json";
+  $("#exp").onclick = () => { offerFile(fname, results(7)); $("#expmsg").textContent = "Listo: " + fname; };
+  $("#expc").onclick = () => navigator.clipboard.writeText(JSON.stringify(results(7), null, 1)).then(() => $("#expmsg").textContent = "Copiado.", () => $("#expmsg").textContent = "No se pudo copiar en este equipo.");
+  $("#dev").onchange = e => { S.device = e.target.value.trim(); save(); };
+  const prog = () => ({ formato: "el-capitan-progreso", version: 1, equipo: S.device, generado: new Date().toISOString(), progreso: { q: S.q, log: S.log, tandas: S.tandas, busq: S.busq, cortas: S.cortas, pend: S.pend } });
+  $("#pexp").onclick = () => { offerFile("App - Progreso - " + (S.device || "equipo") + " - " + dayKey(now()) + ".json", prog()); $("#pmsg").textContent = "Progreso exportado."; };
+  $("#pexpc").onclick = () => navigator.clipboard.writeText(JSON.stringify(prog())).then(() => $("#pmsg").textContent = "Copiado.", () => $("#pmsg").textContent = "No se pudo copiar.");
+  const doMerge = txt => { try { merge(JSON.parse(txt)); $("#pmsg").textContent = "Progreso combinado."; } catch (e) { $("#pmsg").textContent = e.message || "No se pudo leer el archivo."; } };
+  $("#pimp").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(doMerge); };
+  $("#ppasteb").onclick = () => doMerge($("#ppaste").value);
+  $("#bimp").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { let b; try { b = JSON.parse(txt); } catch (x) { $("#bmsg").innerHTML = `<p class="warn">El archivo no es un JSON válido.</p>`; return; }
+    const r = validateBank(b);
+    if (!r.ok) { $("#bmsg").innerHTML = `<div class="warn"><b>Banco rechazado.</b><ul>${r.errors.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; return; }
+    S.extra[b.materia.id] = b; save(); loadBanks(); render(); }); };
+  const bc = $("#bclear"); if (bc) bc.onclick = () => { S.extra = {}; save(); loadBanks(); render(); };
+  $("#chpin").onclick = () => { S.pin = ""; save(); UNLOCK = false; render(); };
+  const rs = $("#rs"); if (rs) rs.onclick = () => { CONFIRM = true; render(); };
+  const rsn = $("#rsn"); if (rsn) rsn.onclick = () => { CONFIRM = false; render(); };
+  const rsy = $("#rsy"); if (rsy) rsy.onclick = () => { const pin = S.pin, dev = S.device, ex = S.extra; S = blank(); S.pin = pin; S.device = dev; S.extra = ex; CONFIRM = false; save(); render(); };
+}
+
+/* ---------- arranque ---------- */
+$("#emblem").innerHTML = EMBLEM;
+$("#me-av").src = AV.tommy;
+const h = (location.hash || "").slice(1);
+if (["hoy", "repaso", "materias", "ficha", "manager", "agenda"].includes(h)) VIEW = h;
+addEventListener("hashchange", () => { const x = location.hash.slice(1); if (x && x !== VIEW && ["hoy", "repaso", "materias", "ficha", "manager"].includes(x)) { VIEW = x; render(); } });
+render();
+fetchContent();
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js"); } catch (e) {}
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+}
+</script>
+</body>
+</html>

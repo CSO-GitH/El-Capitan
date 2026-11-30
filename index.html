@@ -23,6 +23,7 @@
 :root{--noche:#111114;--rojo:#B3122E;--tesoro:#C9A227;--mar:#0F5257;--hueso:#F5F1E8;--papel:#FFFDF8;--linea:#DDD6C6;--gris:#5C5A55;--gris2:#6F6B63;
   --ok:#0F5257;--ok-s:#DCEBEA;--mid:#8A6D0F;--mid-s:#F4EBCB;--r:12px;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
+input[type=range]{accent-color:var(--tesoro)}
 body{margin:0;background:var(--hueso);color:var(--noche);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 h1,h2,h3,.ant{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.01em;margin:0;line-height:1.08;text-wrap:balance}
 h1{font-size:32px}h2{font-size:24px}h3{font-size:19px}
@@ -187,8 +188,44 @@ function validateBank(b) {
   }
   return { ok: !err.length, errors: err, warnings: warn, counts };
 }
+const MOMENTOS = ["sin-mision", "autoevaluacion-baja", "antes-examen", "despues-mala-nota", "cualquiera"];
+function validateTarjetas(t) {
+  const err = [];
+  if (!t || t.formato !== "el-capitan-tarjetas") return { ok: false, errors: ['Falta "formato": "el-capitan-tarjetas".'] };
+  const ids = new Set();
+  (t.tarjetas || []).forEach((c, i) => {
+    const w = "Tarjeta " + (c && c.id || "#" + (i + 1));
+    if (!c || !c.id) { err.push(w + ": falta id."); return; }
+    if (ids.has(c.id)) err.push(w + ": id repetido."); ids.add(c.id);
+    if (!["cristiano", "referente", "sabias"].includes(c.clase)) err.push(w + ": clase no válida.");
+    if (!Array.isArray(c.momentos) || !c.momentos.length || c.momentos.some(m => !MOMENTOS.includes(m))) err.push(w + ": momentos no válidos.");
+    if (!c.dato || !c.pregunta) err.push(w + ": falta dato o pregunta.");
+    if (!c.ref) err.push(w + ": falta la referencia APA.");
+    if (c.clase !== "sabias" && !c.persona) err.push(w + ": falta persona.");
+  });
+  if (!(t.tarjetas || []).length) err.push("No hay tarjetas.");
+  return { ok: !err.length, errors: err };
+}
+function validatePaquete(p) {
+  const err = [];
+  if (!p || p.formato !== "el-capitan-paquete") return { ok: false, errors: ['Falta "formato": "el-capitan-paquete".'] };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.semana || "")) err.push("semana debe ser AAAA-MM-DD (el lunes de la semana).");
+  const ids = new Set();
+  (p.misiones || []).forEach((m, i) => {
+    const w = "Misión " + (m && m.id || "#" + (i + 1));
+    if (!m || !m.id || !m.materia) { err.push(w + ": falta id o materia."); return; }
+    if (ids.has(m.id)) err.push(w + ": id repetido."); ids.add(m.id);
+    const e = m.expectativa || {};
+    if (!m.titulo || !e.produce || !e.minutos) err.push(w + ": necesita título, expectativa.produce y expectativa.minutos.");
+    if (!["papel-foto", "video60", "en-app", "explicar-papa"].includes(m.evidencia)) err.push(w + ": evidencia no válida.");
+    const c = (m.rubrica && m.rubrica.criterios) || [];
+    if (c.length && c.reduce((a, x) => a + (+x.puntos || 0), 0) !== m.rubrica.total) err.push(w + ": la rúbrica no suma su total.");
+  });
+  (p.notas || []).forEach((n, i) => { if (!n || !n.id || !n.materia || !n.lo_bueno) err.push("Nota #" + (i + 1) + ": necesita id, materia y lo_bueno."); });
+  return { ok: !err.length, errors: err };
+}
 
-const VERSION = "v1.0 · 30 nov 2026";
+const VERSION = "v1.1 · 30 nov 2026";
 
 const SUBJECTS = [
   ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
@@ -226,16 +263,18 @@ const ST_P = ["Sin datos", "Pierde", "En riesgo", "Aprueba"];
 
 /* ---------- progreso ---------- */
 const KEY = "elcapitan.v1";
-const blank = () => ({ v: 1, created: now(), q: {}, log: [], tandas: [], busq: [], pend: [], cortas: {}, extra: {}, pin: "", device: "" });
+const blank = () => ({ v: 1, created: now(), q: {}, log: [], tandas: [], busq: [], pend: [], cortas: {}, extra: {}, pin: "", device: "", remote: null, agenda: { tareas: [], examenes: [] }, mis: {}, notas: {} });
 let S = blank();
 try { const s = localStorage.getItem(KEY); if (s) S = Object.assign(blank(), JSON.parse(s)); } catch (e) {}
+if (!S.agenda) S.agenda = { tareas: [], examenes: [] };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ---------- bancos ---------- */
 let BANKS = {}, ITEMS = {};
 function loadBanks() {
   BANKS = {}; ITEMS = {};
-  const all = BUILTIN.concat(Object.values(S.extra || {}));
+  const rem = (S.remote && S.remote.bancos) || {};
+  const all = BUILTIN.filter(b => !rem[b.materia.id]).concat(Object.values(rem), Object.values(S.extra || {}));
   for (const b of all) { const v = validateBank(b); if (!v.ok) continue; BANKS[b.materia.id] = Object.assign({ _v: v }, b); }
   for (const id in BANKS) { const b = BANKS[id]; b._temas = Object.fromEntries(b.temas.map(t => [t.id, t])); for (const it of b.items) ITEMS[it.id] = Object.assign({ _m: id, _lang: b.materia.idioma }, it); }
 }
@@ -386,41 +425,134 @@ const TABS = [["hoy", "Hoy"], ["repaso", "Repaso"], ["materias", "Materias"], ["
 let VIEW = "hoy";
 function go(v) { VIEW = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo({ top: 0 }); }
 function render() {
-  const main = VIEW === "tanda" ? "hoy" : VIEW === "materia" ? "materias" : VIEW;
+  const main = ["tanda", "agenda", "mision"].includes(VIEW) ? "hoy" : VIEW === "materia" ? "materias" : VIEW;
   $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-go="${k}" ${main === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24">${ICON[k]}</svg>${n}</button>`).join("");
   $("#tabs").querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   const v = $("#view");
-  ({ hoy: vHoy, tanda: vTanda, repaso: vRepaso, materias: vMaterias, materia: vMateria, ficha: vFicha, manager: vManager }[VIEW] || vHoy)(v);
+  ({ hoy: vHoy, tanda: vTanda, agenda: vAgenda, mision: vMision, repaso: vRepaso, materias: vMaterias, materia: vMateria, ficha: vFicha, manager: vManager }[VIEW] || vHoy)(v);
 }
 
 /* ---------- HOY ---------- */
-function tarjeta(momento) { const c = TARJETAS.filter(t => t.momentos.includes(momento) || t.momentos.includes("cualquiera")); return c.length ? c[Math.floor(Math.random() * c.length)] : null; }
+const TARJ = () => (S.remote && S.remote.tarjetas) || TARJETAS;
+function tarjeta(momento) { const c = TARJ().filter(t => t.momentos.includes(momento) || t.momentos.includes("cualquiera")); return c.length ? c[Math.floor(Math.random() * c.length)] : null; }
 function tarjetaHTML(c) { return `<section class="panel hero"><img class="av" src="${AV.mentor}" width="88" height="88" alt="Mentor 7"><div class="stack"><span class="tag">MENTOR 7 · ${c.clase === "cristiano" ? "¿Qué haría Cristiano?" : c.clase === "sabias" ? "¿Sabías que…?" : "Así lo hace " + esc(c.persona)}</span><p>${esc(c.dato)}</p><p class="lab">${esc(c.pregunta)}</p><p class="small muted">${esc(c.ref)}</p></div></section>`; }
+const daysTo = f => Math.round((new Date(f + "T00:00:00") - new Date(dayKey(now()) + "T00:00:00")) / DAY);
+const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+const subName = id => (SUBJECTS.find(x => x[0] === id) || [id, id])[1];
+function misiones() { const p = S.remote && S.remote.paquete; return p ? p.misiones : []; }
+function misActivas() { return misiones().filter(m => !(S.mis[m.id] && S.mis[m.id].fin)).sort((a, b) => (a.fecha_limite || "9999").localeCompare(b.fecha_limite || "9999") || (a.prioridad || 9) - (b.prioridad || 9)); }
+function proxExamen() { return S.agenda.examenes.filter(e => daysTo(e.fecha) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]; }
 function vHoy(v) {
   const d = new Date(), last = S.log.length ? S.log[S.log.length - 1][0] : null;
   const today = S.tandas.filter(t => dayKey(t.ts) === dayKey(now()));
   const subs = Object.keys(BANKS).map(m => [m, dueCount(m)]).filter(x => x[1]);
-  const card = last && now() - last > 3 * DAY ? tarjeta("sin-mision") : null;
+  const ex = proxExamen(), dx = ex ? daysTo(ex.fecha) : null;
+  const card = ex && dx <= 3 ? tarjeta("antes-examen") : last && now() - last > 3 * DAY ? tarjeta("sin-mision") : null;
+  const mis = misActivas().slice(0, 3);
+  const notas = ((S.remote && S.remote.paquete && S.remote.paquete.notas) || []).filter(n => !S.notas[n.id]);
+  const tareas = S.agenda.tareas.filter(t => !t.hecha).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3);
   v.innerHTML = `
   <section class="dark hero"><img class="av" src="${AV.tommy}" width="96" height="96" alt="Tu avatar"><div class="stack" style="gap:6px"><span class="tag">${d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}</span><h1>Hola, Súper</h1><p class="muted">${today.length ? "Ya pateaste tu tanda de hoy. Si quieres más, el repaso te espera." : "Tu siguiente sesión está lista. Empieza por la tanda de penales."}</p></div></section>
+  ${ex ? `<section class="card row between"><div class="stack" style="gap:2px"><span class="tag">Próximo partido</span><h2>${esc(subName(ex.materia))}</h2><p class="muted">${esc(ex.tema || "")} · ${fmtD(ex.fecha)}</p></div><div class="stack" style="align-items:flex-end;gap:6px"><span class="big" style="font-size:44px">${dx === 0 ? "HOY" : dx}</span><span class="small muted">${dx === 0 ? "" : dx === 1 ? "día" : "días"}</span>${BANKS[ex.materia] && dx <= 3 ? `<button class="btn main" data-tex="${ex.materia}">Tanda de ${esc(subName(ex.materia))}</button>` : ""}</div></section>` : ""}
   ${S.pend.length ? `<section class="card stack"><h2>Jugadas por buscar · ${S.pend.length}</h2><p>Antes de cerrar, busca en tus apuntes estas respuestas y regístralas. Así la próxima vez entran.</p><div class="row"><button class="btn main" id="goPend">Buscar ahora</button></div></section>` : ""}
+  ${notas.length ? notas.slice(0, 2).map(n => `<section class="card stack"><span class="tag">Nota del entrenador · ${esc(subName(n.materia))}</span>${n.sobre ? `<p class="small muted">${esc(n.sobre)}</p>` : ""}<p><span class="lab">Lo que hiciste bien:</span> ${esc(n.lo_bueno)}</p>${n.para_agregar ? `<p><span class="lab">Para la próxima:</span> ${esc(n.para_agregar)}</p>` : ""}<div class="row"><button class="btn" data-nota="${esc(n.id)}">Leída</button></div></section>`).join("") : ""}
   <section class="panel stack"><span class="tag">Entrenamiento diario · unos 4 minutos</span><h2>Tanda de penales</h2><p>Cinco disparos de repaso, de todas tus materias activas. Cada gol cuenta para tu ficha.</p>
     <div class="score" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => `<span class="ball"></span>`).join("")}</div>
     <div class="row"><button class="btn main" id="goTanda">${today.length ? "Patear otra tanda" : "Patear la tanda"}</button></div></section>
+  <section class="card stack"><div class="row between"><h2>Misiones de la semana</h2>${misiones().length ? `<span class="tag">${misiones().length - misActivas().length} de ${misiones().length} cumplidas</span>` : ""}</div>
+    ${mis.length ? mis.map(m => `<button class="opt" data-mis="${esc(m.id)}" style="flex-direction:column;align-items:stretch;gap:4px"><span class="tag">${esc(subName(m.materia))} · ${m.expectativa.minutos} min${m.fecha_limite ? " · para el " + fmtD(m.fecha_limite) : ""}</span><b>${esc(m.titulo)}</b>${S.mis[m.id] ? `<span class="pill" style="align-self:flex-start">En curso</span>` : ""}</button>`).join("") : `<p class="muted">${misiones().length ? "Cumpliste todas las misiones de la semana." : "Tus misiones llegan con el paquete de la semana."}</p>`}</section>
   <div class="grid">
+    <section class="card stack"><div class="row between"><h3>Mi agenda</h3><button class="btn" id="goAg">Anotar</button></div>${tareas.length ? tareas.map(t => `<div class="row between"><span><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span><span class="pill ${daysTo(t.fecha) <= 1 ? "st1" : ""}">${daysTo(t.fecha) < 0 ? "vencida" : daysTo(t.fecha) === 0 ? "hoy" : fmtD(t.fecha)}</span></div>`).join("") : `<p class="muted">Anota aquí las tareas y los exámenes que te ponen en clase.</p>`}</section>
     <section class="card stack"><h3>Repaso que toca hoy</h3>${subs.length ? subs.map(([m, n]) => `<div class="row between"><span>${esc(BANKS[m].materia.nombre)}</span><button class="btn" data-rep="${m}">${n} por repasar</button></div>`).join("") : `<p class="muted">Nada pendiente por ahora. Lo que repases hoy vuelve cuando toque.</p>`}</section>
-    <section class="card stack"><h3>Misiones de la semana</h3><p class="muted">Tus misiones llegan con el paquete de la semana que prepara tu manager.</p></section>
   </div>
   ${card ? tarjetaHTML(card) : ""}`;
-  $("#goTanda").onclick = () => { TANDA = null; go("tanda"); };
+  $("#goTanda").onclick = () => { TANDA = null; TANDA_M = null; go("tanda"); };
+  $("#goAg").onclick = () => go("agenda");
   const gp = $("#goPend"); if (gp) gp.onclick = () => { REP.m = null; REP.mode = "pend"; REP.cur = null; go("repaso"); };
   v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { REP.m = b.dataset.rep; REP.tema = ""; REP.mode = "smart"; REP.cur = null; go("repaso"); });
+  v.querySelectorAll("[data-tex]").forEach(b => b.onclick = () => { TANDA = null; TANDA_M = b.dataset.tex; go("tanda"); });
+  v.querySelectorAll("[data-mis]").forEach(b => b.onclick = () => { MIS = b.dataset.mis; go("mision"); });
+  v.querySelectorAll("[data-nota]").forEach(b => b.onclick = () => { S.notas[b.dataset.nota] = now(); save(); render(); });
+}
+
+/* ---------- AGENDA (la llena Tommy) ---------- */
+let AGT = "tarea";
+function vAgenda(v) {
+  const opts = SUBJECTS.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+  const T_ = S.agenda.tareas.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)), E_ = S.agenda.examenes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Hoy</button><h1>Mi agenda</h1><p class="muted">Anota lo que te ponen en clase apenas lo sepas. Lo que está escrito no se olvida.</p>
+    <div class="chips"><button class="chip" data-k="tarea" aria-pressed="${AGT === "tarea"}">Tarea</button><button class="chip" data-k="examen" aria-pressed="${AGT === "examen"}">Examen o quiz</button></div>
+    <form id="agf" class="stack"><label class="small">Materia<select id="agm" style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${opts}</select></label>
+      <label class="small">${AGT === "tarea" ? "Qué hay que entregar" : "Tema del examen"}<input type="text" id="agq" required></label>
+      <label class="small">${AGT === "tarea" ? "Fecha de entrega" : "Fecha del examen"}<input type="date" id="agd" required style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px"></label>
+      <div class="row"><button class="btn main" type="submit">Guardar</button></div></form></section>
+  <section class="card stack"><h2>Tareas</h2>${T_.length ? T_.map(t => `<div class="row between"><label class="row" style="gap:8px"><input type="checkbox" data-done="${t.id}" ${t.hecha ? "checked" : ""} style="width:22px;height:22px"><span${t.hecha ? ' style="text-decoration:line-through;color:var(--gris)"' : ""}><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span></label><span class="row" style="gap:4px"><span class="pill">${fmtD(t.fecha)}</span><button class="btn link" data-del="${t.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin tareas anotadas.</p>`}</section>
+  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${esc(e.tema)}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
+  $("#back").onclick = () => go("hoy");
+  v.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { AGT = b.dataset.k; render(); });
+  $("#agf").onsubmit = e => { e.preventDefault(); const m = $("#agm").value, q = $("#agq").value.trim(), f = $("#agd").value; if (!q || !f) return;
+    const id = "a" + now().toString(36);
+    if (AGT === "tarea") S.agenda.tareas.push({ id, materia: m, que: q, fecha: f, anotada: now(), hecha: false }); else S.agenda.examenes.push({ id, materia: m, tema: q, fecha: f, anotada: now() });
+    save(); render(); };
+  v.querySelectorAll("[data-done]").forEach(c => c.onchange = () => { const t = S.agenda.tareas.find(x => x.id === c.dataset.done); t.hecha = c.checked; t.hecha_ts = c.checked ? now() : null; save(); render(); });
+  v.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.agenda.tareas = S.agenda.tareas.filter(x => x.id !== b.dataset.del); save(); render(); });
+  v.querySelectorAll("[data-delx]").forEach(b => b.onclick = () => { S.agenda.examenes = S.agenda.examenes.filter(x => x.id !== b.dataset.delx); save(); render(); });
+}
+
+/* ---------- MISIÓN ---------- */
+let MIS = null;
+const EVID = { "papel-foto": "Hazlo a mano en papel. Al terminar, tómale una foto y súbela a tu carpeta de Drive (2 Mis trabajos) o déjala en Por ordenar.", "video60": "Graba un video de 60 segundos explicándolo con tus palabras y súbelo a tu carpeta de Drive.", "en-app": "Escríbelo aquí mismo, en el cuadro de abajo.", "explicar-papa": "Explícaselo a tu manager en cinco minutos. Él marca la misión como explicada en la revisión." };
+function vMision(v) {
+  const m = misiones().find(x => x.id === MIS); if (!m) return go("hoy");
+  const st = S.mis[m.id] = S.mis[m.id] || { inicio: now(), pistas: 0, texto: "", auto: null, fin: null };
+  const hechas = Object.entries(S.mis).filter(([id, x]) => x.fin && misiones().some(y => y.id === id && y.materia === m.materia)).length;
+  const g = m.guia || {}, nivel = hechas === 0 && g.modelo ? "modelo" : hechas < 3 && g.plantilla ? "plantilla" : "instruccion";
+  const guia = g[nivel] || g.instruccion || g.plantilla || g.modelo || "";
+  const crit = (m.rubrica && m.rubrica.criterios) || [];
+  const pistas = (m.pistas || []).slice(0, st.pistas);
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Hoy</button><span class="tag">${esc(subName(m.materia))} · Misión</span><h1>${esc(m.titulo)}</h1></section>
+  <section class="panel stack"><span class="tag">1 · Expectativa</span><p><span class="lab">Qué produces:</span> ${esc(m.expectativa.produce)}</p>${m.expectativa.buen_resultado ? `<p><span class="lab">Cómo se ve bien hecho:</span> ${esc(m.expectativa.buen_resultado)}</p>` : ""}<p><span class="lab">Tiempo:</span> ${m.expectativa.minutos} minutos${m.fecha_limite ? ` · para el ${fmtD(m.fecha_limite)}` : ""}</p>
+    ${crit.length ? `<p class="lab">Con qué se evalúa:</p><ul>${crit.map(c => `<li>${esc(c.nombre)} (${c.puntos}): ${esc(c.logrado || "")}</li>`).join("")}</ul>` : ""}</section>
+  <section class="card stack"><span class="tag">2 · Guía · ${nivel === "modelo" ? "ejemplo completo" : nivel === "plantilla" ? "plantilla a medias" : "solo la instrucción"}</span><p style="white-space:pre-wrap">${esc(guia)}</p>
+    ${pistas.map(p => `<div class="hint"><span class="lab">Pista:</span> ${esc(p.texto)}</div>`).join("")}
+    ${(m.pistas || []).length > st.pistas ? `<div class="row"><button class="btn link" id="pista">Ver pista (−${m.pistas[st.pistas].costo || 25} %)</button></div>` : ""}
+    <p><span class="lab">Cómo lo entregas:</span> ${EVID[m.evidencia] || ""}</p>
+    ${m.evidencia === "en-app" ? `<textarea id="mt" style="min-height:160px">${esc(st.texto)}</textarea>` : ""}</section>
+  <section class="card stack"><span class="tag">3 · Evaluación</span>${st.fin ? `<div class="fb good"><div class="h">Misión cumplida</div><p>Tu autoevaluación: ${st.autoTotal} de ${m.rubrica ? m.rubrica.total : "–"}. Tu tutor la revisa con la misma rúbrica y comparan las dos notas en la revisión del partido.</p></div>`
+    : crit.length ? `<p>Cuando termines, califícate con la rúbrica. Sé honesto: sirve para ver qué entrenar.</p>${crit.map((c, i) => `<label class="stack" style="gap:4px"><span><b>${esc(c.nombre)}</b> <span class="muted small">(0 a ${c.puntos})</span></span><input type="range" min="0" max="${c.puntos}" step="0.5" value="${st.auto ? st.auto[i] : 0}" data-cr="${i}" style="width:100%"><span class="small" id="crv${i}">${st.auto ? st.auto[i] : 0}</span></label>`).join("")}<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`
+    : `<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`}</section>`;
+  $("#back").onclick = () => go("hoy");
+  const pb = $("#pista"); if (pb) pb.onclick = () => { st.pistas++; save(); render(); };
+  const mt = $("#mt"); if (mt) mt.oninput = () => { st.texto = mt.value; save(); };
+  st.auto = st.auto || crit.map(() => 0);
+  v.querySelectorAll("[data-cr]").forEach(r => r.oninput = () => { st.auto[+r.dataset.cr] = +r.value; $("#crv" + r.dataset.cr).textContent = r.value; save(); });
+  const fb = $("#fin"); if (fb) fb.onclick = () => { st.fin = now(); st.autoTotal = st.auto.reduce((a, x) => a + x, 0); save();
+    const low = m.rubrica && st.autoTotal / m.rubrica.total < .5; render(); if (low) { const c = tarjeta("autoevaluacion-baja"); if (c) v.insertAdjacentHTML("beforeend", tarjetaHTML(c)); } };
+}
+
+/* ---------- contenido remoto (carpeta contenido/ del repositorio) ---------- */
+async function fetchContent() {
+  if (!/^https?:$/.test(location.protocol) || location.hostname.endsWith("claude.ai") || location.hostname.endsWith("claudeusercontent.com")) return;
+  try {
+    const get = async f => { const r = await fetch("contenido/" + f, { cache: "no-store" }); if (!r.ok) throw new Error(f + ": " + r.status); return r.json(); };
+    const idx = await get("indice.json");
+    if (S.remote && S.remote.actualizado === idx.actualizado) return;
+    const rem = { actualizado: idx.actualizado, bancos: {}, tarjetas: null, paquete: null, avisos: [] };
+    for (const f of idx.bancos || []) { try { const b = await get(f); const r = validateBank(b); if (r.ok) rem.bancos[b.materia.id] = b; else rem.avisos.push(f + ": " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    if (idx.tarjetas) { try { const t = await get(idx.tarjetas); const r = validateTarjetas(t); if (r.ok) rem.tarjetas = t.tarjetas; else rem.avisos.push("Tarjetas: " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    if (idx.paquete) { try { const p = await get(idx.paquete); const r = validatePaquete(p); if (r.ok) rem.paquete = p; else rem.avisos.push("Paquete: " + r.errors[0]); } catch (e) { rem.avisos.push(e.message); } }
+    const old = S.remote || {};
+    if (!rem.tarjetas) rem.tarjetas = old.tarjetas || null;
+    if (!rem.paquete) rem.paquete = old.paquete || null;
+    for (const id in old.bancos || {}) if (!rem.bancos[id]) rem.bancos[id] = old.bancos[id];
+    S.remote = rem; save(); loadBanks(); render();
+  } catch (e) { /* sin conexión o sin contenido: se usa lo guardado */ }
 }
 
 /* ---------- TANDA DE PENALES ---------- */
-let TANDA = null;
+let TANDA = null, TANDA_M = null;
 function newTanda() {
-  const cands = pool(null, null, ["opcion", "vf"]); const picked = [];
+  const cands = pool(TANDA_M, null, ["opcion", "vf"]); const picked = [];
   const bySub = {}; cands.forEach(it => (bySub[it._m] = bySub[it._m] || []).push(it));
   const subs = shuffle(Object.keys(bySub));
   for (let i = 0; picked.length < 5 && i < 25; i++) { const m = subs[i % subs.length]; const it = pick(bySub[m].filter(x => !picked.includes(x)), "smart"); if (it) picked.push(it); }
@@ -522,7 +654,10 @@ function results(days = 7) {
     respuestas: log.map(l => ({ fecha: new Date(l[0]).toISOString(), id: l[1], materia: l[2], tema: l[3], puntaje: l[4], tipo: l[5] })),
     cortas: Object.entries(S.cortas).flatMap(([id, a]) => a.filter(x => x.ts >= from).map(x => ({ id, fecha: new Date(x.ts).toISOString(), texto: x.txt, ideas: x.ideas, pregunta: ITEMS[id] ? ITEMS[id].pregunta : "" }))),
     busquedas: S.busq.filter(b => b.ts >= from).map(b => ({ id: b.id, materia: b.m, fecha: new Date(b.ts).toISOString(), texto: b.txt })),
-    tandas: S.tandas.filter(t => t.ts >= from) };
+    tandas: S.tandas.filter(t => t.ts >= from),
+    agenda: { tareas: S.agenda.tareas.map(t => Object.assign({}, t, { anotada: new Date(t.anotada).toISOString() })), examenes: S.agenda.examenes.map(e => Object.assign({}, e, { anotada: new Date(e.anotada).toISOString() })) },
+    misiones: Object.entries(S.mis).map(([id, x]) => { const m = misiones().find(y => y.id === id); return { id, materia: m ? m.materia : "", titulo: m ? m.titulo : "", inicio: new Date(x.inicio).toISOString(), cumplida: x.fin ? new Date(x.fin).toISOString() : null, autoevaluacion: x.fin ? x.autoTotal : null, total: m && m.rubrica ? m.rubrica.total : null, por_criterio: x.auto, pistas: x.pistas, texto: x.texto || "" }; }),
+    notas_leidas: Object.keys(S.notas) };
 }
 function offerFile(name, obj) {
   const txt = JSON.stringify(obj, null, 1);
@@ -571,6 +706,8 @@ function vManager(v) {
     <label class="small">Nombre de este equipo <input type="text" id="dev" value="${esc(S.device)}" placeholder="iPad o Acer"></label>
     <div class="row"><button class="btn" id="pexp">Exportar progreso</button><button class="btn" id="pexpc">Copiar progreso</button><label class="btn" style="display:inline-flex;align-items:center">Cargar progreso<input type="file" id="pimp" accept=".json,application/json" hidden></label></div>
     <details><summary class="small">Pegar en vez de cargar archivo</summary><textarea id="ppaste" placeholder="Pega aquí el progreso"></textarea><button class="btn" id="ppasteb">Combinar</button></details><p class="small" id="pmsg"></p></section>
+  <section class="card stack"><h2>Contenido</h2><p class="small">${S.remote ? `Última actualización desde la carpeta de contenido: ${esc(S.remote.actualizado)}. Bancos: ${Object.keys(S.remote.bancos).length}. Tarjetas: ${S.remote.tarjetas ? S.remote.tarjetas.length : 0}. Misiones de la semana: ${S.remote.paquete ? S.remote.paquete.misiones.length : 0}.` : "Todavía no ha llegado contenido de la carpeta. Se actualiza sola cuando la app se abre con internet."}</p>${S.remote && S.remote.avisos.length ? `<div class="warn small">${S.remote.avisos.map(esc).join("<br>")}</div>` : ""}
+    <p class="small muted">Tareas anotadas por Súper: ${S.agenda.tareas.length} · exámenes: ${S.agenda.examenes.length}. El cotejo con el colegio se hace en la sala de revisión.</p></section>
   <section class="card stack"><h2>Bancos</h2>${Object.values(BANKS).map(b => `<div class="stack" style="gap:2px"><b>${esc(b.materia.nombre)}</b><span class="small muted">${b.items.length} ítems · ${esc(Object.values(b._v.counts).join(" · "))}${b._v.warnings.length ? ` · ${b._v.warnings.length} avisos de calidad (opciones correctas más largas que las demás)` : ""}</span></div>`).join("")}
     <p class="small">Cargar un banco de prueba en este equipo (formato de "Formato del banco.md"):</p>
     <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Cargar banco<input type="file" id="bimp" accept=".json,application/json" hidden></label>${Object.keys(S.extra).length ? `<button class="btn link" id="bclear">Quitar bancos de prueba</button>` : ""}</div><div id="bmsg"></div></section>
@@ -601,9 +738,10 @@ function vManager(v) {
 $("#emblem").innerHTML = EMBLEM;
 $("#me-av").src = AV.tommy;
 const h = (location.hash || "").slice(1);
-if (["hoy", "repaso", "materias", "ficha", "manager"].includes(h)) VIEW = h;
+if (["hoy", "repaso", "materias", "ficha", "manager", "agenda"].includes(h)) VIEW = h;
 addEventListener("hashchange", () => { const x = location.hash.slice(1); if (x && x !== VIEW && ["hoy", "repaso", "materias", "ficha", "manager"].includes(x)) { VIEW = x; render(); } });
 render();
+fetchContent();
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js"); } catch (e) {}
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 }
