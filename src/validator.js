@@ -10,6 +10,8 @@ function validateBank(b) {
   if (!["es", "en", "fr"].includes(m.idioma)) err.push("materia.idioma debe ser es, en o fr.");
   if (!["narrativo", "linguistica", "lengua-extranjera", "problemas", "formacion"].includes(m.familia)) err.push("materia.familia no es válida.");
   const temas = new Set((b.temas || []).map(t => t.id));
+  (b.temas || []).forEach(t => { if (!t.id) err.push("Hay un tema sin id."); if (!Number.isInteger(t.periodo) || t.periodo < 1 || t.periodo > 4) err.push(`Tema ${t.id || "?"}: falta "periodo" (1 a 4).`); });
+  if (temas.size !== (b.temas || []).length) err.push("Hay temas con id repetido.");
   if (!temas.size) err.push("El banco no tiene temas.");
   const rubs = new Set((b.rubricas || []).map(r => r.id));
   (b.rubricas || []).forEach(r => { const s = (r.criterios || []).reduce((a, c) => a + (+c.puntos || 0), 0); if (s !== r.total) err.push(`Rúbrica ${r.id}: los criterios suman ${s}, no ${r.total}.`); });
@@ -97,6 +99,7 @@ function validatePaquete(p) {
     const e = m.expectativa || {};
     if (!m.titulo || !e.produce || !e.minutos) err.push(w + ": necesita título, expectativa.produce y expectativa.minutos.");
     if (!["papel-foto", "video60", "en-app", "explicar-papa"].includes(m.evidencia)) err.push(w + ": evidencia no válida.");
+    if (m.periodo != null && (!Number.isInteger(m.periodo) || m.periodo < 1 || m.periodo > 4)) err.push(w + ": periodo debe ser 1 a 4.");
     const c = (m.rubrica && m.rubrica.criterios) || [];
     if (c.length && c.reduce((a, x) => a + (+x.puntos || 0), 0) !== m.rubrica.total) err.push(w + ": la rúbrica no suma su total.");
   });

@@ -88,6 +88,7 @@ textarea{min-height:96px;resize:vertical}
 .meter{height:10px;border-radius:6px;background:#E6DFCF;overflow:hidden}.meter>div{height:100%}
 .st0{background:#BDB6A6}.st1{background:var(--rojo)}.st2{background:var(--tesoro)}.st3{background:var(--mar)}
 .pill{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:#ECE5D4}
+.dark .pill:not([class*=st]){color:var(--noche)}
 .pill.st1{background:#F6DCE1;color:var(--rojo)}.pill.st2{background:var(--mid-s);color:var(--mid)}.pill.st3{background:var(--ok-s);color:var(--mar)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--papel);border:1px solid var(--linea);border-radius:10px;padding:12px 14px}
@@ -131,6 +132,8 @@ function validateBank(b) {
   if (!["es", "en", "fr"].includes(m.idioma)) err.push("materia.idioma debe ser es, en o fr.");
   if (!["narrativo", "linguistica", "lengua-extranjera", "problemas", "formacion"].includes(m.familia)) err.push("materia.familia no es válida.");
   const temas = new Set((b.temas || []).map(t => t.id));
+  (b.temas || []).forEach(t => { if (!t.id) err.push("Hay un tema sin id."); if (!Number.isInteger(t.periodo) || t.periodo < 1 || t.periodo > 4) err.push(`Tema ${t.id || "?"}: falta "periodo" (1 a 4).`); });
+  if (temas.size !== (b.temas || []).length) err.push("Hay temas con id repetido.");
   if (!temas.size) err.push("El banco no tiene temas.");
   const rubs = new Set((b.rubricas || []).map(r => r.id));
   (b.rubricas || []).forEach(r => { const s = (r.criterios || []).reduce((a, c) => a + (+c.puntos || 0), 0); if (s !== r.total) err.push(`Rúbrica ${r.id}: los criterios suman ${s}, no ${r.total}.`); });
@@ -218,6 +221,7 @@ function validatePaquete(p) {
     const e = m.expectativa || {};
     if (!m.titulo || !e.produce || !e.minutos) err.push(w + ": necesita título, expectativa.produce y expectativa.minutos.");
     if (!["papel-foto", "video60", "en-app", "explicar-papa"].includes(m.evidencia)) err.push(w + ": evidencia no válida.");
+    if (m.periodo != null && (!Number.isInteger(m.periodo) || m.periodo < 1 || m.periodo > 4)) err.push(w + ": periodo debe ser 1 a 4.");
     const c = (m.rubrica && m.rubrica.criterios) || [];
     if (c.length && c.reduce((a, x) => a + (+x.puntos || 0), 0) !== m.rubrica.total) err.push(w + ": la rúbrica no suma su total.");
   });
@@ -225,7 +229,7 @@ function validatePaquete(p) {
   return { ok: !err.length, errors: err };
 }
 
-const VERSION = "v1.1 · 30 nov 2026";
+const VERSION = "v1.2 · 30 nov 2026";
 
 const SUBJECTS = [
   ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
@@ -281,7 +285,9 @@ function loadBanks() {
 loadBanks();
 const T = it => TX[it._lang] || TX.es;
 const practicable = it => ["opcion", "vf", "corta"].includes(it.tipo);
-const pool = (m, tema, tipos) => Object.values(ITEMS).filter(it => practicable(it) && (!m || it._m === m) && (!tema || it.tema === tema) && (!tipos || tipos.includes(it.tipo)));
+const perOf = it => { const t = BANKS[it._m] && BANKS[it._m]._temas[it.tema]; return t ? t.periodo : null; };
+const pool = (m, tema, tipos, per) => Object.values(ITEMS).filter(it => practicable(it) && (!m || it._m === m) && (!tema || it.tema === tema) && (!tipos || tipos.includes(it.tipo)) && (!per || perOf(it) === per));
+const periodsOf = m => [...new Set(Object.values(BANKS).filter(b => !m || b.materia.id === m).flatMap(b => b.temas.map(t => t.periodo)))].sort();
 
 function record(it, score, hint) {
   const s = Math.max(0, Math.min(1, hint ? score * .75 : score));
@@ -294,8 +300,8 @@ function record(it, score, hint) {
   if (S.log.length > 4000) S.log.splice(0, S.log.length - 4000);
   save();
 }
-function mastery(m, tema) {
-  const items = pool(m, tema); let n = 0, sum = 0;
+function mastery(m, tema, per) {
+  const items = pool(m, tema, null, per); let n = 0, sum = 0;
   for (const it of items) { const r = S.q[it.id]; if (r) { n++; sum += r.s; } }
   return { total: items.length, done: n, p: n ? sum / n * 100 : null };
 }
@@ -347,7 +353,7 @@ function playHTML(P, tag) {
   let body = "";
   const tema = b._temas[it.tema];
   if (it.tipo === "opcion") body = `<div class="opts">${P.order.map((oi, i) => `<button class="opt ${P.done && P.ok && oi === it.correcta ? "good" : ""}" data-opt="${oi}" aria-pressed="${P.choice === oi}" ${P.done ? "disabled" : ""}><span class="k">${"ABCDE"[i]}</span><span>${esc(it.opciones[oi])}</span></button>`).join("")}</div>`;
-  else if (it.tipo === "vf") body = `<div class="tf">${[true, false].map(v => `<button class="opt ${P.done && P.ok && v === it.correcta ? "good" : ""}" data-tf="${v}" aria-pressed="${P.choice === v}" ${P.done ? "disabled" : ""}><span class="k">${v ? "V" : "F"}</span><span>${v ? t.tru : t.fal}</span></button>`).join("")}</div>`;
+  else if (it.tipo === "vf") body = `<div class="tf">${[true, false].map(v => `<button class="opt ${P.done && P.ok && v === it.correcta ? "good" : ""}" data-tf="${v}" aria-pressed="${P.choice === v}" ${P.done ? "disabled" : ""}><span class="k">${(v ? t.tru : t.fal)[0]}</span><span>${v ? t.tru : t.fal}</span></button>`).join("")}</div>`;
   else body = `<label class="small muted" for="ans">${t.yours}</label><textarea id="ans" ${P.done ? "disabled" : ""}>${esc(P.ans)}</textarea>`;
   const q = it.tipo === "vf" ? it.afirmacion : it.pregunta;
   let fb = "";
@@ -441,6 +447,7 @@ const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekda
 const subName = id => (SUBJECTS.find(x => x[0] === id) || [id, id])[1];
 function misiones() { const p = S.remote && S.remote.paquete; return p ? p.misiones : []; }
 function misActivas() { return misiones().filter(m => !(S.mis[m.id] && S.mis[m.id].fin)).sort((a, b) => (a.fecha_limite || "9999").localeCompare(b.fecha_limite || "9999") || (a.prioridad || 9) - (b.prioridad || 9)); }
+const perLab = e => e.tipo === "final" ? "Final" : e.periodo ? "P" + e.periodo : "";
 function proxExamen() { return S.agenda.examenes.filter(e => daysTo(e.fecha) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]; }
 function vHoy(v) {
   const d = new Date(), last = S.log.length ? S.log[S.log.length - 1][0] : null;
@@ -453,7 +460,7 @@ function vHoy(v) {
   const tareas = S.agenda.tareas.filter(t => !t.hecha).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3);
   v.innerHTML = `
   <section class="dark hero"><img class="av" src="${AV.tommy}" width="96" height="96" alt="Tu avatar"><div class="stack" style="gap:6px"><span class="tag">${d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}</span><h1>Hola, Súper</h1><p class="muted">${today.length ? "Ya pateaste tu tanda de hoy. Si quieres más, el repaso te espera." : "Tu siguiente sesión está lista. Empieza por la tanda de penales."}</p></div></section>
-  ${ex ? `<section class="card row between"><div class="stack" style="gap:2px"><span class="tag">Próximo partido</span><h2>${esc(subName(ex.materia))}</h2><p class="muted">${esc(ex.tema || "")} · ${fmtD(ex.fecha)}</p></div><div class="stack" style="align-items:flex-end;gap:6px"><span class="big" style="font-size:44px">${dx === 0 ? "HOY" : dx}</span><span class="small muted">${dx === 0 ? "" : dx === 1 ? "día" : "días"}</span>${BANKS[ex.materia] && dx <= 3 ? `<button class="btn main" data-tex="${ex.materia}">Tanda de ${esc(subName(ex.materia))}</button>` : ""}</div></section>` : ""}
+  ${ex ? `<section class="card row between"><div class="stack" style="gap:2px"><span class="tag">Próximo partido</span><h2>${esc(subName(ex.materia))}</h2><p class="muted">${perLab(ex) ? perLab(ex) + " · " : ""}${esc(ex.tema || "")} · ${fmtD(ex.fecha)}</p></div><div class="stack" style="align-items:flex-end;gap:6px"><span class="big" style="font-size:44px">${dx === 0 ? "HOY" : dx}</span><span class="small muted">${dx === 0 ? "" : dx === 1 ? "día" : "días"}</span>${BANKS[ex.materia] && dx <= 3 ? `<button class="btn main" data-tex="${ex.materia}">Tanda de ${esc(subName(ex.materia))}</button>` : ""}</div></section>` : ""}
   ${S.pend.length ? `<section class="card stack"><h2>Jugadas por buscar · ${S.pend.length}</h2><p>Antes de cerrar, busca en tus apuntes estas respuestas y regístralas. Así la próxima vez entran.</p><div class="row"><button class="btn main" id="goPend">Buscar ahora</button></div></section>` : ""}
   ${notas.length ? notas.slice(0, 2).map(n => `<section class="card stack"><span class="tag">Nota del entrenador · ${esc(subName(n.materia))}</span>${n.sobre ? `<p class="small muted">${esc(n.sobre)}</p>` : ""}<p><span class="lab">Lo que hiciste bien:</span> ${esc(n.lo_bueno)}</p>${n.para_agregar ? `<p><span class="lab">Para la próxima:</span> ${esc(n.para_agregar)}</p>` : ""}<div class="row"><button class="btn" data-nota="${esc(n.id)}">Leída</button></div></section>`).join("") : ""}
   <section class="panel stack"><span class="tag">Entrenamiento diario · unos 4 minutos</span><h2>Tanda de penales</h2><p>Cinco disparos de repaso, de todas tus materias activas. Cada gol cuenta para tu ficha.</p>
@@ -466,11 +473,11 @@ function vHoy(v) {
     <section class="card stack"><h3>Repaso que toca hoy</h3>${subs.length ? subs.map(([m, n]) => `<div class="row between"><span>${esc(BANKS[m].materia.nombre)}</span><button class="btn" data-rep="${m}">${n} por repasar</button></div>`).join("") : `<p class="muted">Nada pendiente por ahora. Lo que repases hoy vuelve cuando toque.</p>`}</section>
   </div>
   ${card ? tarjetaHTML(card) : ""}`;
-  $("#goTanda").onclick = () => { TANDA = null; TANDA_M = null; go("tanda"); };
+  $("#goTanda").onclick = () => { TANDA = null; TANDA_M = null; TANDA_P = null; go("tanda"); };
   $("#goAg").onclick = () => go("agenda");
   const gp = $("#goPend"); if (gp) gp.onclick = () => { REP.m = null; REP.mode = "pend"; REP.cur = null; go("repaso"); };
   v.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { REP.m = b.dataset.rep; REP.tema = ""; REP.mode = "smart"; REP.cur = null; go("repaso"); });
-  v.querySelectorAll("[data-tex]").forEach(b => b.onclick = () => { TANDA = null; TANDA_M = b.dataset.tex; go("tanda"); });
+  v.querySelectorAll("[data-tex]").forEach(b => b.onclick = () => { TANDA = null; TANDA_M = b.dataset.tex; TANDA_P = ex.tipo === "final" ? null : (ex.periodo || null); go("tanda"); });
   v.querySelectorAll("[data-mis]").forEach(b => b.onclick = () => { MIS = b.dataset.mis; go("mision"); });
   v.querySelectorAll("[data-nota]").forEach(b => b.onclick = () => { S.notas[b.dataset.nota] = now(); save(); render(); });
 }
@@ -484,15 +491,17 @@ function vAgenda(v) {
     <div class="chips"><button class="chip" data-k="tarea" aria-pressed="${AGT === "tarea"}">Tarea</button><button class="chip" data-k="examen" aria-pressed="${AGT === "examen"}">Examen o quiz</button></div>
     <form id="agf" class="stack"><label class="small">Materia<select id="agm" style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${opts}</select></label>
       <label class="small">${AGT === "tarea" ? "Qué hay que entregar" : "Tema del examen"}<input type="text" id="agq" required></label>
+      ${AGT === "examen" ? `<div class="row"><label class="small">Periodo <select id="agp" style="min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (S.perActual || 2) ? "selected" : ""}>Periodo ${n}</option>`).join("")}</select></label>
+        <label class="small row" style="gap:6px"><input type="radio" name="agt" value="periodico" checked> Examen del periodo</label><label class="small row" style="gap:6px"><input type="radio" name="agt" value="final"> Examen final (todo el año)</label></div>` : ""}
       <label class="small">${AGT === "tarea" ? "Fecha de entrega" : "Fecha del examen"}<input type="date" id="agd" required style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px"></label>
       <div class="row"><button class="btn main" type="submit">Guardar</button></div></form></section>
   <section class="card stack"><h2>Tareas</h2>${T_.length ? T_.map(t => `<div class="row between"><label class="row" style="gap:8px"><input type="checkbox" data-done="${t.id}" ${t.hecha ? "checked" : ""} style="width:22px;height:22px"><span${t.hecha ? ' style="text-decoration:line-through;color:var(--gris)"' : ""}><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span></label><span class="row" style="gap:4px"><span class="pill">${fmtD(t.fecha)}</span><button class="btn link" data-del="${t.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin tareas anotadas.</p>`}</section>
-  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${esc(e.tema)}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
+  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${perLab(e) ? perLab(e) + " · " : ""}${esc(e.tema)}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
   $("#back").onclick = () => go("hoy");
   v.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { AGT = b.dataset.k; render(); });
   $("#agf").onsubmit = e => { e.preventDefault(); const m = $("#agm").value, q = $("#agq").value.trim(), f = $("#agd").value; if (!q || !f) return;
     const id = "a" + now().toString(36);
-    if (AGT === "tarea") S.agenda.tareas.push({ id, materia: m, que: q, fecha: f, anotada: now(), hecha: false }); else S.agenda.examenes.push({ id, materia: m, tema: q, fecha: f, anotada: now() });
+    if (AGT === "tarea") S.agenda.tareas.push({ id, materia: m, que: q, fecha: f, anotada: now(), hecha: false }); else S.agenda.examenes.push({ id, materia: m, tema: q, fecha: f, anotada: now(), periodo: +$("#agp").value, tipo: v.querySelector("[name=agt]:checked").value });
     save(); render(); };
   v.querySelectorAll("[data-done]").forEach(c => c.onchange = () => { const t = S.agenda.tareas.find(x => x.id === c.dataset.done); t.hecha = c.checked; t.hecha_ts = c.checked ? now() : null; save(); render(); });
   v.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.agenda.tareas = S.agenda.tareas.filter(x => x.id !== b.dataset.del); save(); render(); });
@@ -550,9 +559,9 @@ async function fetchContent() {
 }
 
 /* ---------- TANDA DE PENALES ---------- */
-let TANDA = null, TANDA_M = null;
+let TANDA = null, TANDA_M = null, TANDA_P = null;
 function newTanda() {
-  const cands = pool(TANDA_M, null, ["opcion", "vf"]); const picked = [];
+  const cands = pool(TANDA_M, null, ["opcion", "vf"], TANDA_P); const picked = [];
   const bySub = {}; cands.forEach(it => (bySub[it._m] = bySub[it._m] || []).push(it));
   const subs = shuffle(Object.keys(bySub));
   for (let i = 0; picked.length < 5 && i < 25; i++) { const m = subs[i % subs.length]; const it = pick(bySub[m].filter(x => !picked.includes(x)), "smart"); if (it) picked.push(it); }
@@ -581,24 +590,26 @@ function vTanda(v) {
 }
 
 /* ---------- REPASO ---------- */
-const REP = { m: null, tema: "", mode: "smart", tipos: ["opcion", "vf", "corta"], cur: null, n: 0, ok: 0 };
+const REP = { m: null, tema: "", per: null, mode: "smart", tipos: ["opcion", "vf", "corta"], cur: null, n: 0, ok: 0 };
 function vRepaso(v) {
   const subs = Object.keys(BANKS);
   if (!REP.m && REP.mode !== "pend") REP.m = subs[0] || null;
   let list;
   if (REP.mode === "pend") list = S.pend.map(id => ITEMS[id]).filter(Boolean);
-  else list = pool(REP.m, REP.tema, REP.tipos);
+  else list = pool(REP.m, REP.tema, REP.tipos, REP.per);
   if (!REP.cur) REP.cur = REP.mode === "pend" ? newPlay(list[0]) : newPlay(pick(list, REP.mode, null));
   const b = REP.m ? BANKS[REP.m] : null;
   const head = `<section class="card stack"><div class="row between"><h1>Repaso</h1><span class="tag">Esta sesión: ${REP.ok} de ${REP.n}</span></div>
     <div class="chips">${subs.map(m => `<button class="chip" data-m="${m}" aria-pressed="${REP.mode !== "pend" && REP.m === m}">${esc(BANKS[m].materia.nombre)}</button>`).join("")}<button class="chip" data-pend aria-pressed="${REP.mode === "pend"}">Por buscar · ${S.pend.length}</button></div>
-    ${REP.mode !== "pend" && b ? `<div class="chips"><button class="chip" data-t="" aria-pressed="${!REP.tema}">Todos los temas</button>${b.temas.map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${REP.tema === t.id}">${esc(t.corto)}</button>`).join("")}</div>
+    ${REP.mode !== "pend" && b && periodsOf(REP.m).length > 1 ? `<div class="chips"><button class="chip" data-per="" aria-pressed="${!REP.per}">Todo el año</button>${periodsOf(REP.m).map(n => `<button class="chip" data-per="${n}" aria-pressed="${REP.per === n}">Periodo ${n}</button>`).join("")}</div>` : ""}
+    ${REP.mode !== "pend" && b ? `<div class="chips"><button class="chip" data-t="" aria-pressed="${!REP.tema}">Todos los temas</button>${b.temas.filter(t => !REP.per || t.periodo === REP.per).map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${REP.tema === t.id}">${esc(t.corto)}</button>`).join("")}</div>
     <div class="chips">${[["opcion", "Opción múltiple"], ["vf", "Verdadero o falso"], ["corta", "Respuesta corta"]].map(([k, n]) => `<button class="chip" data-ty="${k}" aria-pressed="${REP.tipos.includes(k)}">${n}</button>`).join("")}<button class="chip" data-mode aria-pressed="${REP.mode === "missed"}">Solo las que fallé</button></div>` : ""}</section>`;
   const tail = `<div class="row between"><span class="muted small">${S.pend.length ? `Para cerrar la sesión te faltan ${S.pend.length} por buscar.` : "Puedes cerrar cuando quieras."}</span><button class="btn" id="close" ${S.pend.length ? "disabled" : ""}>Cerrar sesión</button></div>`;
   v.innerHTML = head + (REP.cur ? `<section class="card stack" id="play"></section>` : `<section class="card empty">${REP.mode === "pend" ? "No tienes nada por buscar. Bien jugado." : "No hay preguntas con este filtro."}</section>`) + tail;
-  v.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { REP.m = x.dataset.m; REP.tema = ""; if (REP.mode === "pend") REP.mode = "smart"; REP.cur = null; render(); });
+  v.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { REP.m = x.dataset.m; REP.tema = ""; REP.per = null; if (REP.mode === "pend") REP.mode = "smart"; REP.cur = null; render(); });
   const pb = v.querySelector("[data-pend]"); if (pb) pb.onclick = () => { REP.mode = "pend"; REP.cur = null; render(); };
   v.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { REP.tema = x.dataset.t; REP.cur = null; render(); });
+  v.querySelectorAll("[data-per]").forEach(x => x.onclick = () => { REP.per = x.dataset.per ? +x.dataset.per : null; REP.tema = ""; REP.cur = null; render(); });
   v.querySelectorAll("[data-ty]").forEach(x => x.onclick = () => { const k = x.dataset.ty; REP.tipos = REP.tipos.includes(k) ? REP.tipos.filter(y => y !== k) : REP.tipos.concat(k); if (!REP.tipos.length) REP.tipos = [k]; REP.cur = null; render(); });
   const md = v.querySelector("[data-mode]"); if (md) md.onclick = () => { REP.mode = REP.mode === "missed" ? "smart" : "missed"; REP.cur = null; render(); };
   $("#close").onclick = () => { REP.n = 0; REP.ok = 0; REP.cur = null; go("hoy"); };
@@ -622,7 +633,7 @@ function vMaterias(v) {
 function vMateria(v) {
   const b = BANKS[MAT]; if (!b) return go("materias");
   v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Materias</button><h1>${esc(b.materia.nombre)}</h1><p class="muted">Toca un tema para repasarlo.</p></section>
-  <section class="card stack">${b.temas.map(t => { const m = mastery(MAT, t.id), st = stOf(m.p); return `<button class="opt" data-tema="${t.id}" style="flex-direction:column;align-items:stretch"><div class="row between"><b>${esc(t.nombre)}</b><span class="pill st${st}">${ST_T[st]} · ${pct(m.p)}</span></div><div class="meter"><div class="st${st}" style="width:${m.total ? m.done / m.total * 100 : 0}%"></div></div><span class="small muted">${m.done} de ${m.total} trabajadas</span></button>`; }).join("")}</section>`;
+  ${periodsOf(MAT).map(n => `<section class="card stack"><h2>Periodo ${n}</h2>${b.temas.filter(t => t.periodo === n).map(t => { const m = mastery(MAT, t.id), st = stOf(m.p); return `<button class="opt" data-tema="${t.id}" style="flex-direction:column;align-items:stretch"><div class="row between"><b>${esc(t.nombre)}</b><span class="pill st${st}">${ST_T[st]} · ${pct(m.p)}</span></div><div class="meter"><div class="st${st}" style="width:${m.total ? m.done / m.total * 100 : 0}%"></div></div><span class="small muted">${m.done} de ${m.total} trabajadas</span></button>`; }).join("")}</section>`).join("")}`;
   $("#back").onclick = () => go("materias");
   v.querySelectorAll("[data-tema]").forEach(x => x.onclick = () => { REP.m = MAT; REP.tema = x.dataset.tema; REP.mode = "smart"; REP.cur = null; go("repaso"); });
 }
@@ -639,6 +650,7 @@ function vFicha(v) {
     <div class="tile"><div class="v">${dom}</div><div class="l">en caja 4 o 5</div></div>
     <div class="tile"><div class="v">${S.busq.length}</div><div class="l">respuestas que buscaste</div></div>
   </div>
+  ${periodsOf().length ? `<section class="card stack"><h2>Por periodo</h2>${periodsOf().map(n => { const x = mastery(null, null, n), st = stOf(x.p); return `<div class="stack" style="gap:4px"><div class="row between"><b>Periodo ${n}</b><span class="pill st${st}">${ST_T[st]} · ${x.done} de ${x.total}</span></div><div class="meter"><div class="st${st}" style="width:${x.p ?? 0}%"></div></div></div>`; }).join("")}</section>` : ""}
   <section class="card stack"><h2>Por materia</h2>${Object.keys(BANKS).map(m => { const x = mastery(m), st = stOf(x.p); return `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(BANKS[m].materia.nombre)}</b><span class="pill st${st}">${ST_T[st]}</span></div><div class="meter"><div class="st${st}" style="width:${x.p ?? 0}%"></div></div></div>`; }).join("")}</section>`;
 }
 
@@ -647,7 +659,7 @@ let UNLOCK = false, MSG = "", CONFIRM = false;
 function results(days = 7) {
   const from = now() - days * DAY, log = S.log.filter(l => l[0] >= from);
   const porMat = {};
-  for (const m in BANKS) porMat[m] = { materia: BANKS[m].materia.nombre, dominio: mastery(m).p, temas: Object.fromEntries(BANKS[m].temas.map(t => [t.id, mastery(m, t.id).p])) };
+  for (const m in BANKS) porMat[m] = { materia: BANKS[m].materia.nombre, dominio: mastery(m).p, por_periodo: Object.fromEntries(periodsOf(m).map(n => ["P" + n, mastery(m, null, n).p])), temas: Object.fromEntries(BANKS[m].temas.map(t => [t.id, mastery(m, t.id).p])) };
   return { formato: "el-capitan-resultados", version: 1, app: VERSION, generado: new Date().toISOString(), desde: new Date(from).toISOString(), equipo: S.device || "",
     resumen: { respuestas: log.length, acierto: log.length ? Math.round(log.reduce((a, l) => a + l[4], 0) / log.length) : null, dias_activos: new Set(log.map(l => dayKey(l[0]))).size, racha: streak(), tandas: S.tandas.filter(t => t.ts >= from).length, por_buscar: S.pend.length },
     por_materia: porMat,
@@ -697,7 +709,7 @@ function vManager(v) {
     <div class="tile"><div class="v">${r.por_buscar}</div><div class="l">por buscar</div></div>
   </div>
   <section class="card stack"><h2>Dominio por materia</h2><p class="small muted">Escala del proyecto: menos de 65 pierde, 65 a 80 en riesgo, más de 80 aprueba. Es dominio de la práctica, no la nota del colegio.</p>
-    ${Object.values(R.por_materia).map(m => `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(m.materia)}</b><span class="pill st${stOf(m.dominio)}">${ST_P[stOf(m.dominio)]} · ${pct(m.dominio)}</span></div><div class="meter"><div class="st${stOf(m.dominio)}" style="width:${m.dominio ?? 0}%"></div></div></div>`).join("")}</section>
+    ${Object.values(R.por_materia).map(m => `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(m.materia)}</b><span class="pill st${stOf(m.dominio)}">${ST_P[stOf(m.dominio)]} · ${pct(m.dominio)}</span></div>${Object.keys(m.por_periodo).length > 1 ? `<div class="row" style="gap:6px">${Object.entries(m.por_periodo).map(([k, v]) => `<span class="pill st${stOf(v)}">${k} · ${pct(v)}</span>`).join("")}</div>` : ""}<div class="meter"><div class="st${stOf(m.dominio)}" style="width:${m.dominio ?? 0}%"></div></div></div>`).join("")}</section>
   <section class="card stack"><h2>Lo que más hay que entrenar</h2>${missed.length ? `<div class="scroll"><table><thead><tr><th>Pregunta</th><th>Bien</th><th>Respuesta</th></tr></thead><tbody>${missed.map(([id, x]) => { const it = ITEMS[id]; return `<tr><td>${esc(it.pregunta || it.afirmacion)}</td><td>${x.c}/${x.n}</td><td>${esc(ans(it))}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted">Sin datos todavía.</p>`}</section>
   <section class="card stack"><h2>Respuestas cortas de la semana</h2><p class="small muted">Para evaluarlas juntos en la sala de revisión o en el chat de la materia.</p>${R.cortas.length ? R.cortas.slice(-8).reverse().map(c => `<div class="stack" style="gap:2px"><b class="small">${esc(c.pregunta)}</b><p>${esc(c.texto)}</p><span class="small muted">Ideas: ${esc(c.ideas)}</span></div>`).join("<hr style='border:0;border-top:1px solid var(--linea)'>") : `<p class="muted">Ninguna esta semana.</p>`}</section>
   <section class="card stack"><h2>Archivo de la semana</h2><p>Genera "App - Resultados - ${dayKey(now())}.json". Súbelo a la carpeta Por ordenar de Drive o al chat de cada materia. Si no se descarga solo, usa Copiar.</p>
@@ -711,7 +723,7 @@ function vManager(v) {
   <section class="card stack"><h2>Bancos</h2>${Object.values(BANKS).map(b => `<div class="stack" style="gap:2px"><b>${esc(b.materia.nombre)}</b><span class="small muted">${b.items.length} ítems · ${esc(Object.values(b._v.counts).join(" · "))}${b._v.warnings.length ? ` · ${b._v.warnings.length} avisos de calidad (opciones correctas más largas que las demás)` : ""}</span></div>`).join("")}
     <p class="small">Cargar un banco de prueba en este equipo (formato de "Formato del banco.md"):</p>
     <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Cargar banco<input type="file" id="bimp" accept=".json,application/json" hidden></label>${Object.keys(S.extra).length ? `<button class="btn link" id="bclear">Quitar bancos de prueba</button>` : ""}</div><div id="bmsg"></div></section>
-  <section class="card stack"><h2>Ajustes</h2><div class="row"><button class="btn" id="chpin">Cambiar PIN</button>${CONFIRM ? `<span class="warn">¿Borrar todo el progreso de este equipo? No se puede deshacer. <button class="btn red" id="rsy">Borrar</button> <button class="btn link" id="rsn">Cancelar</button></span>` : `<button class="btn link" id="rs">Borrar progreso</button>`}</div><p class="small muted">${VERSION}</p></section>`;
+  <section class="card stack"><h2>Ajustes</h2><label class="small">Periodo en curso (lo sugiere la agenda al anotar exámenes) <select id="peract" style="min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (S.perActual || 2) ? "selected" : ""}>Periodo ${n}</option>`).join("")}</select></label><div class="row"><button class="btn" id="chpin">Cambiar PIN</button>${CONFIRM ? `<span class="warn">¿Borrar todo el progreso de este equipo? No se puede deshacer. <button class="btn red" id="rsy">Borrar</button> <button class="btn link" id="rsn">Cancelar</button></span>` : `<button class="btn link" id="rs">Borrar progreso</button>`}</div><p class="small muted">${VERSION}</p></section>`;
   $("#lock").onclick = () => { UNLOCK = false; go("hoy"); };
   const fname = "App - Resultados - " + dayKey(now()) + ".json";
   $("#exp").onclick = () => { offerFile(fname, results(7)); $("#expmsg").textContent = "Listo: " + fname; };
@@ -728,6 +740,7 @@ function vManager(v) {
     if (!r.ok) { $("#bmsg").innerHTML = `<div class="warn"><b>Banco rechazado.</b><ul>${r.errors.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; return; }
     S.extra[b.materia.id] = b; save(); loadBanks(); render(); }); };
   const bc = $("#bclear"); if (bc) bc.onclick = () => { S.extra = {}; save(); loadBanks(); render(); };
+  $("#peract").onchange = e => { S.perActual = +e.target.value; save(); };
   $("#chpin").onclick = () => { S.pin = ""; save(); UNLOCK = false; render(); };
   const rs = $("#rs"); if (rs) rs.onclick = () => { CONFIRM = true; render(); };
   const rsn = $("#rsn"); if (rsn) rsn.onclick = () => { CONFIRM = false; render(); };
