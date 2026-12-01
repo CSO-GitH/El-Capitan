@@ -229,7 +229,7 @@ function validatePaquete(p) {
   return { ok: !err.length, errors: err };
 }
 
-const VERSION = "v1.2 · 30 nov 2026";
+const VERSION = "v1.3 · 30 nov 2026";
 
 const SUBJECTS = [
   ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
@@ -243,14 +243,14 @@ const TX = {
     lookPh:"Escribe lo que encontraste",register:"Registrar",notYet:"Todavía no coincide con lo que dice tu material. Revisa otra vez.",
     reveal:"Esta es la respuesta. Cópiala con tus palabras para registrarla:",registered:"Registrada. La próxima vez entra.",
     youHave:"Lo que ya tienes:",addMore:"¿Qué más puedes decir sobre esto?",addPh:"Agrega lo que falta",addBtn:"Agregar",
-    model:"Respuesta modelo:",fullMarks:"Completa. Tienes todas las ideas.",noneYet:"Vamos a armarla. Piensa en esto:",hintUsed:"Usaste pista: esta cuenta 75 %."},
+    model:"Respuesta modelo:",fullMarks:"Completa. Tienes todas las ideas.",noneYet:"Vamos a armarla. Piensa en esto:",hintUsed:"Usaste pista: esta cuenta 75 %.",show:"Ver la respuesta",knew:"La sabía",almost:"Casi",didnt:"No la sabía"},
   en:{check:"Check",hint:"Hint (−25%)",next:"Next",skip:"Skip",tru:"True",fal:"False",yours:"Your answer (1 to 3 sentences)",
     goal:"Goal!",why:"Why:",remember:"Remember it:",mixup:"Common mix-up:",saved:"The keeper saved this one. Now go find it.",
     lookMC:"Look in your notes or your guide for the right answer and write it here.",lookTF:"The answer is {v}. Find out why in your notes and write it in one sentence.",
     lookPh:"Write what you found",register:"Save it",notYet:"That doesn't match your material yet. Take another look.",
     reveal:"Here is the answer. Write it in your own words to save it:",registered:"Saved. Next time it goes in.",
     youHave:"What you already have:",addMore:"What else can you say about this?",addPh:"Add what is missing",addBtn:"Add",
-    model:"Model answer:",fullMarks:"Complete. You have every idea.",noneYet:"Let's build it. Think about this:",hintUsed:"Hint used: this one counts 75%."}};
+    model:"Model answer:",fullMarks:"Complete. You have every idea.",noneYet:"Let's build it. Think about this:",hintUsed:"Hint used: this one counts 75%.",show:"Show the answer",knew:"I knew it",almost:"Almost",didnt:"I didn't know it"}};
 TX.fr = TX.es;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -284,7 +284,7 @@ function loadBanks() {
 }
 loadBanks();
 const T = it => TX[it._lang] || TX.es;
-const practicable = it => ["opcion", "vf", "corta"].includes(it.tipo);
+const practicable = it => ["opcion", "vf", "corta", "ficha"].includes(it.tipo);
 const perOf = it => { const t = BANKS[it._m] && BANKS[it._m]._temas[it.tema]; return t ? t.periodo : null; };
 const pool = (m, tema, tipos, per) => Object.values(ITEMS).filter(it => practicable(it) && (!m || it._m === m) && (!tema || it.tema === tema) && (!tipos || tipos.includes(it.tipo)) && (!per || perOf(it) === per));
 const periodsOf = m => [...new Set(Object.values(BANKS).filter(b => !m || b.materia.id === m).flatMap(b => b.temas.map(t => t.periodo)))].sort();
@@ -354,15 +354,16 @@ function playHTML(P, tag) {
   const tema = b._temas[it.tema];
   if (it.tipo === "opcion") body = `<div class="opts">${P.order.map((oi, i) => `<button class="opt ${P.done && P.ok && oi === it.correcta ? "good" : ""}" data-opt="${oi}" aria-pressed="${P.choice === oi}" ${P.done ? "disabled" : ""}><span class="k">${"ABCDE"[i]}</span><span>${esc(it.opciones[oi])}</span></button>`).join("")}</div>`;
   else if (it.tipo === "vf") body = `<div class="tf">${[true, false].map(v => `<button class="opt ${P.done && P.ok && v === it.correcta ? "good" : ""}" data-tf="${v}" aria-pressed="${P.choice === v}" ${P.done ? "disabled" : ""}><span class="k">${(v ? t.tru : t.fal)[0]}</span><span>${v ? t.tru : t.fal}</span></button>`).join("")}</div>`;
+  else if (it.tipo === "ficha") body = P.flip ? `<div class="fb good"><p class="q">${esc(it.reverso)}</p>${it.apoyo ? `<p class="small">${esc(it.apoyo)}</p>` : ""}</div>${P.done ? "" : `<div class="row"><button class="btn main" data-know="1">${t.knew}</button><button class="btn" data-know="0.5">${t.almost}</button><button class="btn" data-know="0">${t.didnt}</button></div>`}` : `<div class="row"><button class="btn main" id="flip">${t.show}</button></div>`;
   else body = `<label class="small muted" for="ans">${t.yours}</label><textarea id="ans" ${P.done ? "disabled" : ""}>${esc(P.ans)}</textarea>`;
-  const q = it.tipo === "vf" ? it.afirmacion : it.pregunta;
+  const q = it.tipo === "vf" ? it.afirmacion : it.tipo === "ficha" ? it.frente : it.pregunta;
   let fb = "";
-  if (P.done && it.tipo !== "corta") {
+  if (P.done && it.tipo !== "corta" && it.tipo !== "ficha") {
     if (P.ok) fb = `<div class="fb good"><div class="h">${t.goal}</div><p><span class="lab">${t.why}</span> ${esc(it.por_que)}</p>${it.truco ? `<p><span class="lab">${t.remember}</span> ${esc(it.truco)}</p>` : ""}${P.hint ? `<p class="small">${t.hintUsed}</p>` : ""}</div>`;
     else fb = lookHTML(P);
   }
   if (P.done && it.tipo === "corta") fb = cortaFB(P);
-  const actions = P.done ? ((P.look && !P.look.done) || (it.tipo === "corta" && P.stage === 1) ? "" : `<div class="row between"><span></span><button class="btn main" id="next">${t.next}</button></div>`)
+  const actions = it.tipo === "ficha" && !P.done ? (tag === "tanda" ? "" : `<div class="row"><button class="btn link" id="skip">${t.skip}</button></div>`) : P.done ? ((P.look && !P.look.done) || (it.tipo === "corta" && P.stage === 1) ? "" : `<div class="row between"><span></span><button class="btn main" id="next">${t.next}</button></div>`)
     : `<div class="row between"><div class="row"><button class="btn link" id="hintb" ${P.hint || !it.pista ? "disabled" : ""}>${t.hint}</button>${tag === "tanda" ? "" : `<button class="btn link" id="skip">${t.skip}</button>`}</div><button class="btn main" id="check" ${it.tipo !== "corta" && P.choice == null ? "disabled" : ""}>${t.check}</button></div>`;
   return `<div class="row between"><span class="tag">${esc(b.materia.nombre)} · ${esc(tema ? tema.nombre : "")}</span>${S.q[it.id] ? `<span class="pill">Caja ${S.q[it.id].b} de 5</span>` : `<span class="pill">Nueva</span>`}</div>
     <div class="q">${esc(q)}</div>${body}
@@ -395,6 +396,8 @@ function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
   root.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { P.choice = b.dataset.tf === "true"; rerender(); });
   const ta = $("#ans", root); if (ta) ta.oninput = () => P.ans = ta.value;
   const h = $("#hintb", root); if (h) h.onclick = () => { P.hint = true; rerender(); };
+  const fl = $("#flip", root); if (fl) fl.onclick = () => { P.flip = true; rerender(); };
+  root.querySelectorAll("[data-know]").forEach(b => b.onclick = () => { const v = +b.dataset.know; P.done = true; P.ok = v >= 1; record(it, v, false); onDone(P.ok); rerender(); });
   const sk = $("#skip", root); if (sk) sk.onclick = onSkip;
   const nx = $("#next", root); if (nx) nx.onclick = onNext;
   const ck = $("#check", root);
@@ -446,6 +449,8 @@ const daysTo = f => Math.round((new Date(f + "T00:00:00") - new Date(dayKey(now(
 const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
 const subName = id => (SUBJECTS.find(x => x[0] === id) || [id, id])[1];
 function misiones() { const p = S.remote && S.remote.paquete; return p ? p.misiones : []; }
+function bankMis(mat) { const out = []; for (const id in BANKS) { if (mat && id !== mat) continue; const b = BANKS[id]; const rub = Object.fromEntries((b.rubricas || []).map(r => [r.id, r])); for (const it of b.items) if (it.tipo === "mision") out.push(Object.assign({}, it, { materia: id, rubrica: it.rubrica && typeof it.rubrica === "object" ? it.rubrica : rub[(it.expectativa || {}).rubrica] || null, _banco: true })); } return out; }
+const allMis = () => misiones().concat(bankMis());
 function misActivas() { return misiones().filter(m => !(S.mis[m.id] && S.mis[m.id].fin)).sort((a, b) => (a.fecha_limite || "9999").localeCompare(b.fecha_limite || "9999") || (a.prioridad || 9) - (b.prioridad || 9)); }
 const perLab = e => e.tipo === "final" ? "Final" : e.periodo ? "P" + e.periodo : "";
 function proxExamen() { return S.agenda.examenes.filter(e => daysTo(e.fecha) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]; }
@@ -510,16 +515,16 @@ function vAgenda(v) {
 
 /* ---------- MISIÓN ---------- */
 let MIS = null;
-const EVID = { "papel-foto": "Hazlo a mano en papel. Al terminar, tómale una foto y súbela a tu carpeta de Drive (2 Mis trabajos) o déjala en Por ordenar.", "video60": "Graba un video de 60 segundos explicándolo con tus palabras y súbelo a tu carpeta de Drive.", "en-app": "Escríbelo aquí mismo, en el cuadro de abajo.", "explicar-papa": "Explícaselo a tu manager en cinco minutos. Él marca la misión como explicada en la revisión." };
+const EVID = { "papel-foto": "Hazlo a mano en papel. Al terminar, tómale una foto y súbela a tu carpeta de Drive Super Tommy Carga Diaria, en la subcarpeta de la materia.", "video60": "Graba un video de 60 segundos explicándolo con tus palabras y súbelo a Super Tommy Carga Diaria, en la subcarpeta de la materia.", "en-app": "Escríbelo aquí mismo, en el cuadro de abajo.", "explicar-papa": "Explícaselo a tu manager en cinco minutos. Él marca la misión como explicada en la revisión." };
 function vMision(v) {
-  const m = misiones().find(x => x.id === MIS); if (!m) return go("hoy");
+  const m = allMis().find(x => x.id === MIS); if (!m) return go("hoy");
   const st = S.mis[m.id] = S.mis[m.id] || { inicio: now(), pistas: 0, texto: "", auto: null, fin: null };
-  const hechas = Object.entries(S.mis).filter(([id, x]) => x.fin && misiones().some(y => y.id === id && y.materia === m.materia)).length;
+  const hechas = Object.entries(S.mis).filter(([id, x]) => x.fin && allMis().some(y => y.id === id && y.materia === m.materia)).length;
   const g = m.guia || {}, nivel = hechas === 0 && g.modelo ? "modelo" : hechas < 3 && g.plantilla ? "plantilla" : "instruccion";
   const guia = g[nivel] || g.instruccion || g.plantilla || g.modelo || "";
   const crit = (m.rubrica && m.rubrica.criterios) || [];
   const pistas = (m.pistas || []).slice(0, st.pistas);
-  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Hoy</button><span class="tag">${esc(subName(m.materia))} · Misión</span><h1>${esc(m.titulo)}</h1></section>
+  v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← ${m._banco ? esc(subName(m.materia)) : "Hoy"}</button><span class="tag">${esc(subName(m.materia))} · Misión</span><h1>${esc(m.titulo)}</h1></section>
   <section class="panel stack"><span class="tag">1 · Expectativa</span><p><span class="lab">Qué produces:</span> ${esc(m.expectativa.produce)}</p>${m.expectativa.buen_resultado ? `<p><span class="lab">Cómo se ve bien hecho:</span> ${esc(m.expectativa.buen_resultado)}</p>` : ""}<p><span class="lab">Tiempo:</span> ${m.expectativa.minutos} minutos${m.fecha_limite ? ` · para el ${fmtD(m.fecha_limite)}` : ""}</p>
     ${crit.length ? `<p class="lab">Con qué se evalúa:</p><ul>${crit.map(c => `<li>${esc(c.nombre)} (${c.puntos}): ${esc(c.logrado || "")}</li>`).join("")}</ul>` : ""}</section>
   <section class="card stack"><span class="tag">2 · Guía · ${nivel === "modelo" ? "ejemplo completo" : nivel === "plantilla" ? "plantilla a medias" : "solo la instrucción"}</span><p style="white-space:pre-wrap">${esc(guia)}</p>
@@ -530,7 +535,7 @@ function vMision(v) {
   <section class="card stack"><span class="tag">3 · Evaluación</span>${st.fin ? `<div class="fb good"><div class="h">Misión cumplida</div><p>Tu autoevaluación: ${st.autoTotal} de ${m.rubrica ? m.rubrica.total : "–"}. Tu tutor la revisa con la misma rúbrica y comparan las dos notas en la revisión del partido.</p></div>`
     : crit.length ? `<p>Cuando termines, califícate con la rúbrica. Sé honesto: sirve para ver qué entrenar.</p>${crit.map((c, i) => `<label class="stack" style="gap:4px"><span><b>${esc(c.nombre)}</b> <span class="muted small">(0 a ${c.puntos})</span></span><input type="range" min="0" max="${c.puntos}" step="0.5" value="${st.auto ? st.auto[i] : 0}" data-cr="${i}" style="width:100%"><span class="small" id="crv${i}">${st.auto ? st.auto[i] : 0}</span></label>`).join("")}<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`
     : `<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`}</section>`;
-  $("#back").onclick = () => go("hoy");
+  $("#back").onclick = () => { if (m._banco) { MAT = m.materia; go("materia"); } else go("hoy"); };
   const pb = $("#pista"); if (pb) pb.onclick = () => { st.pistas++; save(); render(); };
   const mt = $("#mt"); if (mt) mt.oninput = () => { st.texto = mt.value; save(); };
   st.auto = st.auto || crit.map(() => 0);
@@ -590,7 +595,7 @@ function vTanda(v) {
 }
 
 /* ---------- REPASO ---------- */
-const REP = { m: null, tema: "", per: null, mode: "smart", tipos: ["opcion", "vf", "corta"], cur: null, n: 0, ok: 0 };
+const REP = { m: null, tema: "", per: null, mode: "smart", tipos: ["opcion", "vf", "corta", "ficha"], cur: null, n: 0, ok: 0 };
 function vRepaso(v) {
   const subs = Object.keys(BANKS);
   if (!REP.m && REP.mode !== "pend") REP.m = subs[0] || null;
@@ -603,7 +608,7 @@ function vRepaso(v) {
     <div class="chips">${subs.map(m => `<button class="chip" data-m="${m}" aria-pressed="${REP.mode !== "pend" && REP.m === m}">${esc(BANKS[m].materia.nombre)}</button>`).join("")}<button class="chip" data-pend aria-pressed="${REP.mode === "pend"}">Por buscar · ${S.pend.length}</button></div>
     ${REP.mode !== "pend" && b && periodsOf(REP.m).length > 1 ? `<div class="chips"><button class="chip" data-per="" aria-pressed="${!REP.per}">Todo el año</button>${periodsOf(REP.m).map(n => `<button class="chip" data-per="${n}" aria-pressed="${REP.per === n}">Periodo ${n}</button>`).join("")}</div>` : ""}
     ${REP.mode !== "pend" && b ? `<div class="chips"><button class="chip" data-t="" aria-pressed="${!REP.tema}">Todos los temas</button>${b.temas.filter(t => !REP.per || t.periodo === REP.per).map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${REP.tema === t.id}">${esc(t.corto)}</button>`).join("")}</div>
-    <div class="chips">${[["opcion", "Opción múltiple"], ["vf", "Verdadero o falso"], ["corta", "Respuesta corta"]].map(([k, n]) => `<button class="chip" data-ty="${k}" aria-pressed="${REP.tipos.includes(k)}">${n}</button>`).join("")}<button class="chip" data-mode aria-pressed="${REP.mode === "missed"}">Solo las que fallé</button></div>` : ""}</section>`;
+    <div class="chips">${[["opcion", "Opción múltiple"], ["vf", "Verdadero o falso"], ["corta", "Respuesta corta"], ["ficha", "Fichas"]].map(([k, n]) => `<button class="chip" data-ty="${k}" aria-pressed="${REP.tipos.includes(k)}">${n}</button>`).join("")}<button class="chip" data-mode aria-pressed="${REP.mode === "missed"}">Solo las que fallé</button></div>` : ""}</section>`;
   const tail = `<div class="row between"><span class="muted small">${S.pend.length ? `Para cerrar la sesión te faltan ${S.pend.length} por buscar.` : "Puedes cerrar cuando quieras."}</span><button class="btn" id="close" ${S.pend.length ? "disabled" : ""}>Cerrar sesión</button></div>`;
   v.innerHTML = head + (REP.cur ? `<section class="card stack" id="play"></section>` : `<section class="card empty">${REP.mode === "pend" ? "No tienes nada por buscar. Bien jugado." : "No hay preguntas con este filtro."}</section>`) + tail;
   v.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { REP.m = x.dataset.m; REP.tema = ""; REP.per = null; if (REP.mode === "pend") REP.mode = "smart"; REP.cur = null; render(); });
@@ -634,6 +639,9 @@ function vMateria(v) {
   const b = BANKS[MAT]; if (!b) return go("materias");
   v.innerHTML = `<section class="card stack"><button class="btn link" id="back" style="align-self:flex-start">← Materias</button><h1>${esc(b.materia.nombre)}</h1><p class="muted">Toca un tema para repasarlo.</p></section>
   ${periodsOf(MAT).map(n => `<section class="card stack"><h2>Periodo ${n}</h2>${b.temas.filter(t => t.periodo === n).map(t => { const m = mastery(MAT, t.id), st = stOf(m.p); return `<button class="opt" data-tema="${t.id}" style="flex-direction:column;align-items:stretch"><div class="row between"><b>${esc(t.nombre)}</b><span class="pill st${st}">${ST_T[st]} · ${pct(m.p)}</span></div><div class="meter"><div class="st${st}" style="width:${m.total ? m.done / m.total * 100 : 0}%"></div></div><span class="small muted">${m.done} de ${m.total} trabajadas</span></button>`; }).join("")}</section>`).join("")}`;
+  const perM = x => x.periodo || (b._temas[x.tema] || {}).periodo || null; const BM = bankMis(MAT).filter(x => !perM(x) || perM(x) === (S.perActual || 1));
+  if (BM.length) v.insertAdjacentHTML("beforeend", `<section class="card stack"><h2>Misiones</h2>${BM.map(x => { const st = S.mis[x.id]; return `<button class="opt" data-mis="${esc(x.id)}" style="justify-content:space-between"><span>${esc(x.titulo)}</span><span class="pill">${st && st.fin ? "Cumplida" : (x.expectativa && x.expectativa.minutos ? x.expectativa.minutos + " min" : "")}</span></button>`; }).join("")}</section>`);
+  v.querySelectorAll("[data-mis]").forEach(b => b.onclick = () => { MIS = b.dataset.mis; go("mision"); });
   $("#back").onclick = () => go("materias");
   v.querySelectorAll("[data-tema]").forEach(x => x.onclick = () => { REP.m = MAT; REP.tema = x.dataset.tema; REP.mode = "smart"; REP.cur = null; go("repaso"); });
 }
@@ -668,7 +676,7 @@ function results(days = 7) {
     busquedas: S.busq.filter(b => b.ts >= from).map(b => ({ id: b.id, materia: b.m, fecha: new Date(b.ts).toISOString(), texto: b.txt })),
     tandas: S.tandas.filter(t => t.ts >= from),
     agenda: { tareas: S.agenda.tareas.map(t => Object.assign({}, t, { anotada: new Date(t.anotada).toISOString() })), examenes: S.agenda.examenes.map(e => Object.assign({}, e, { anotada: new Date(e.anotada).toISOString() })) },
-    misiones: Object.entries(S.mis).map(([id, x]) => { const m = misiones().find(y => y.id === id); return { id, materia: m ? m.materia : "", titulo: m ? m.titulo : "", inicio: new Date(x.inicio).toISOString(), cumplida: x.fin ? new Date(x.fin).toISOString() : null, autoevaluacion: x.fin ? x.autoTotal : null, total: m && m.rubrica ? m.rubrica.total : null, por_criterio: x.auto, pistas: x.pistas, texto: x.texto || "" }; }),
+    misiones: Object.entries(S.mis).map(([id, x]) => { const m = allMis().find(y => y.id === id); return { id, materia: m ? m.materia : "", titulo: m ? m.titulo : "", inicio: new Date(x.inicio).toISOString(), cumplida: x.fin ? new Date(x.fin).toISOString() : null, autoevaluacion: x.fin ? x.autoTotal : null, total: m && m.rubrica ? m.rubrica.total : null, por_criterio: x.auto, pistas: x.pistas, texto: x.texto || "" }; }),
     notas_leidas: Object.keys(S.notas) };
 }
 function offerFile(name, obj) {
@@ -712,7 +720,7 @@ function vManager(v) {
     ${Object.values(R.por_materia).map(m => `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(m.materia)}</b><span class="pill st${stOf(m.dominio)}">${ST_P[stOf(m.dominio)]} · ${pct(m.dominio)}</span></div>${Object.keys(m.por_periodo).length > 1 ? `<div class="row" style="gap:6px">${Object.entries(m.por_periodo).map(([k, v]) => `<span class="pill st${stOf(v)}">${k} · ${pct(v)}</span>`).join("")}</div>` : ""}<div class="meter"><div class="st${stOf(m.dominio)}" style="width:${m.dominio ?? 0}%"></div></div></div>`).join("")}</section>
   <section class="card stack"><h2>Lo que más hay que entrenar</h2>${missed.length ? `<div class="scroll"><table><thead><tr><th>Pregunta</th><th>Bien</th><th>Respuesta</th></tr></thead><tbody>${missed.map(([id, x]) => { const it = ITEMS[id]; return `<tr><td>${esc(it.pregunta || it.afirmacion)}</td><td>${x.c}/${x.n}</td><td>${esc(ans(it))}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted">Sin datos todavía.</p>`}</section>
   <section class="card stack"><h2>Respuestas cortas de la semana</h2><p class="small muted">Para evaluarlas juntos en la sala de revisión o en el chat de la materia.</p>${R.cortas.length ? R.cortas.slice(-8).reverse().map(c => `<div class="stack" style="gap:2px"><b class="small">${esc(c.pregunta)}</b><p>${esc(c.texto)}</p><span class="small muted">Ideas: ${esc(c.ideas)}</span></div>`).join("<hr style='border:0;border-top:1px solid var(--linea)'>") : `<p class="muted">Ninguna esta semana.</p>`}</section>
-  <section class="card stack"><h2>Archivo de la semana</h2><p>Genera "App - Resultados - ${dayKey(now())}.json". Súbelo a la carpeta Por ordenar de Drive o al chat de cada materia. Si no se descarga solo, usa Copiar.</p>
+  <section class="card stack"><h2>Archivo de la semana</h2><p>Genera "App - Resultados - ${dayKey(now())}.json". Súbelo a Super Tommy Carga Diaria en Drive o al chat de cada materia. Si no se descarga solo, usa Copiar.</p>
     <div class="row"><button class="btn main" id="exp">Exportar resultados</button><button class="btn" id="expc">Copiar</button></div><p class="small" id="expmsg"></p></section>
   <section class="card stack"><h2>Pasar al otro equipo</h2><p>Exporta el progreso de este equipo y cárgalo en el otro. Se combina pregunta por pregunta y se queda con lo más reciente.</p>
     <label class="small">Nombre de este equipo <input type="text" id="dev" value="${esc(S.device)}" placeholder="iPad o Acer"></label>
