@@ -1,8 +1,16 @@
 {
  "bancos": [
+  "bancos/espanol.json",
+  "bancos/fisica.json",
+  "bancos/formacion-amor.json",
+  "bancos/formacion-catolica.json",
+  "bancos/frances.json",
+  "bancos/ingles.json",
+  "bancos/matematicas.json",
+  "bancos/participacion-social.json",
   "bancos/social-studies.json"
  ],
  "formato": "el-capitan-contenido",
  "version": 1,
- "actualizado": "2026-11-30T18:52:46.405Z"
+ "actualizado": "2026-12-01T04:01:15.172Z"
 }
