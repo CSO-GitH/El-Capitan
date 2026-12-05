@@ -121,7 +121,7 @@ const EMBLEM = /*EMBLEM*/"";
 const BUILTIN = /*BANKS*/[];
 const TARJETAS = /*TARJETAS*/[];
 /*VALIDATOR*/
-const VERSION = "v1.3 · 30 nov 2026";
+const VERSION = "v1.4 · 5 dic 2026";
 
 const SUBJECTS = [
   ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
@@ -335,7 +335,12 @@ function render() {
 
 /* ---------- HOY ---------- */
 const TARJ = () => (S.remote && S.remote.tarjetas) || TARJETAS;
-function tarjeta(momento) { const c = TARJ().filter(t => t.momentos.includes(momento) || t.momentos.includes("cualquiera")); return c.length ? c[Math.floor(Math.random() * c.length)] : null; }
+function tarjeta(momento) {
+  const c = TARJ().filter(t => t.momentos.includes(momento) || t.momentos.includes("cualquiera")); if (!c.length) return null;
+  S.vistas = S.vistas || {}; const nuevas = c.filter(t => !S.vistas[t.id]); const pool = nuevas.length ? nuevas : c;
+  const pref = pool.filter(t => t.momentos.includes(momento)); const from = pref.length ? pref : pool;
+  if (S.tarjHoy && S.tarjHoy.dia === dayKey(now()) && S.tarjHoy.m === momento) { const k = TARJ().find(t => t.id === S.tarjHoy.id); if (k) return k; }
+  const t = from[Math.floor(Math.random() * from.length)]; S.vistas[t.id] = now(); S.tarjHoy = { dia: dayKey(now()), m: momento, id: t.id }; save(); return t; }
 function tarjetaHTML(c) { return `<section class="panel hero"><img class="av" src="${AV.mentor}" width="88" height="88" alt="Mentor 7"><div class="stack"><span class="tag">MENTOR 7 · ${c.clase === "cristiano" ? "¿Qué haría Cristiano?" : c.clase === "sabias" ? "¿Sabías que…?" : "Así lo hace " + esc(c.persona)}</span><p>${esc(c.dato)}</p><p class="lab">${esc(c.pregunta)}</p><p class="small muted">${esc(c.ref)}</p></div></section>`; }
 const daysTo = f => Math.round((new Date(f + "T00:00:00") - new Date(dayKey(now()) + "T00:00:00")) / DAY);
 const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
@@ -393,7 +398,7 @@ function vAgenda(v) {
       <label class="small">${AGT === "tarea" ? "Fecha de entrega" : "Fecha del examen"}<input type="date" id="agd" required style="width:100%;min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px"></label>
       <div class="row"><button class="btn main" type="submit">Guardar</button></div></form></section>
   <section class="card stack"><h2>Tareas</h2>${T_.length ? T_.map(t => `<div class="row between"><label class="row" style="gap:8px"><input type="checkbox" data-done="${t.id}" ${t.hecha ? "checked" : ""} style="width:22px;height:22px"><span${t.hecha ? ' style="text-decoration:line-through;color:var(--gris)"' : ""}><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span></label><span class="row" style="gap:4px"><span class="pill">${fmtD(t.fecha)}</span><button class="btn link" data-del="${t.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin tareas anotadas.</p>`}</section>
-  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${perLab(e) ? perLab(e) + " · " : ""}${esc(e.tema)}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
+  <section class="card stack"><h2>Exámenes</h2>${E_.length ? E_.map(e => `<div class="row between"><span><b>${esc(subName(e.materia))}</b> · ${perLab(e) ? perLab(e) + " · " : ""}${esc(e.tema)}${daysTo(e.fecha) < 0 ? (e.como ? ` <span class="pill">${e.como === "bien" ? "Me fue bien" : "Me fue mal"}</span>` : `<span class="row" style="gap:4px;margin-top:4px"><span class="small muted">¿Cómo te fue?</span><button class="chip" data-como="bien" data-ex="${e.id}">Bien</button><button class="chip" data-como="mal" data-ex="${e.id}">Mal</button></span>`) : ""}</span><span class="row" style="gap:4px"><span class="pill ${daysTo(e.fecha) >= 0 && daysTo(e.fecha) <= 3 ? "st1" : ""}">${fmtD(e.fecha)}</span><button class="btn link" data-delx="${e.id}">Quitar</button></span></div>`).join("") : `<p class="muted">Sin exámenes anotados.</p>`}</section>`;
   $("#back").onclick = () => go("hoy");
   v.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { AGT = b.dataset.k; render(); });
   $("#agf").onsubmit = e => { e.preventDefault(); const m = $("#agm").value, q = $("#agq").value.trim(), f = $("#agd").value; if (!q || !f) return;
@@ -402,6 +407,8 @@ function vAgenda(v) {
     save(); render(); };
   v.querySelectorAll("[data-done]").forEach(c => c.onchange = () => { const t = S.agenda.tareas.find(x => x.id === c.dataset.done); t.hecha = c.checked; t.hecha_ts = c.checked ? now() : null; save(); render(); });
   v.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.agenda.tareas = S.agenda.tareas.filter(x => x.id !== b.dataset.del); save(); render(); });
+  v.querySelectorAll("[data-como]").forEach(b => b.onclick = () => { const e = S.agenda.examenes.find(x => x.id === b.dataset.ex); if (!e) return; e.como = b.dataset.como; save(); render();
+    if (e.como === "mal") { const c = tarjeta("despues-mala-nota"); if (c) v.insertAdjacentHTML("afterbegin", tarjetaHTML(c)); window.scrollTo(0, 0); } });
   v.querySelectorAll("[data-delx]").forEach(b => b.onclick = () => { S.agenda.examenes = S.agenda.examenes.filter(x => x.id !== b.dataset.delx); save(); render(); });
 }
 
@@ -545,6 +552,7 @@ function vFicha(v) {
   v.innerHTML = `<section class="dark hero"><img class="av" src="${AV.tommy}" width="150" height="150" alt="Tu avatar"><div class="stack" style="gap:8px"><span class="tag">Ficha de jugador</span><h1 class="big">Súper</h1><div class="row"><span class="num" style="font-size:20px;padding:2px 10px">10</span><span class="muted small">Tu grado, no tu nota</span></div><span class="pill" style="align-self:flex-start">Etapa 1 · Jugador en entrenamiento</span><p class="small muted">Las reglas para subir de etapa las acuerdas con tu manager.</p></div></section>
   <div class="tiles">
     <div class="tile"><div class="v">${streak()}</div><div class="l">días seguidos</div></div>
+    <div class="tile"><div class="v">${Object.keys(S.vistas || {}).filter(id => TARJ().some(t => t.id === id)).length}<span class="small muted"> / ${TARJ().length}</span></div><div class="l">tarjetas del Mentor 7</div></div>
     <div class="tile"><div class="v">${goles}<span class="small muted"> / ${tiros}</span></div><div class="l">goles en tandas</div></div>
     <div class="tile"><div class="v">${Object.keys(S.q).length}</div><div class="l">preguntas trabajadas</div></div>
     <div class="tile"><div class="v">${dom}</div><div class="l">en caja 4 o 5</div></div>
