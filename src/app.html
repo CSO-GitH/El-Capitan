@@ -76,6 +76,7 @@ textarea{min-height:96px;resize:vertical}
 .fb.good .h{color:var(--mar)}.fb.mid .h{color:var(--mid)}
 .lab{font-weight:700}
 .hint{background:var(--mid-s);border-radius:10px;padding:10px 14px}
+.panel a{color:inherit;text-decoration:underline}
 .look{border:2px dashed var(--tesoro);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;background:#FBF6E6}
 .score{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ball{width:44px;height:44px;border-radius:50%;border:3px solid #6A6656;display:grid;place-items:center;font-family:Anton,sans-serif;font-size:13px;color:var(--hueso)}
@@ -121,7 +122,7 @@ const EMBLEM = /*EMBLEM*/"";
 const BUILTIN = /*BANKS*/[];
 const TARJETAS = /*TARJETAS*/[];
 /*VALIDATOR*/
-const VERSION = "v1.4 · 5 dic 2026";
+const VERSION = "v1.5 · 6 dic 2026";
 
 const SUBJECTS = [
   ["espanol","Español","es","linguistica"],["matematicas","Matemáticas","es","problemas"],["fisica","Física","es","problemas"],
@@ -135,14 +136,16 @@ const TX = {
     lookPh:"Escribe lo que encontraste",register:"Registrar",notYet:"Todavía no coincide con lo que dice tu material. Revisa otra vez.",
     reveal:"Esta es la respuesta. Cópiala con tus palabras para registrarla:",registered:"Registrada. La próxima vez entra.",
     youHave:"Lo que ya tienes:",addMore:"¿Qué más puedes decir sobre esto?",addPh:"Agrega lo que falta",addBtn:"Agregar",
-    model:"Respuesta modelo:",fullMarks:"Completa. Tienes todas las ideas.",noneYet:"Vamos a armarla. Piensa en esto:",hintUsed:"Usaste pista: esta cuenta 75 %.",show:"Ver la respuesta",knew:"La sabía",almost:"Casi",didnt:"No la sabía"},
+    model:"Respuesta modelo:",fullMarks:"Completa. Tienes todas las ideas.",noneYet:"Vamos a armarla. Piensa en esto:",hintUsed:"Usaste pista: esta cuenta 75 %.",show:"Ver la respuesta",knew:"La sabía",almost:"Casi",didnt:"No la sabía",
+    stuck:"Me trabé",stuckAsk:"¿Qué paso no entiendes? Escríbelo con tus palabras. No cuesta puntos.",stuckPh:"Por ejemplo: no sé qué fórmula usar",stuckSave:"Guardar y seguir",stuckDone:"Guardada. La ven en la revisión del partido y tu tutor te ayuda con eso. Sigue con la próxima."},
   en:{check:"Check",hint:"Hint (−25%)",next:"Next",skip:"Skip",tru:"True",fal:"False",yours:"Your answer (1 to 3 sentences)",
     goal:"Goal!",why:"Why:",remember:"Remember it:",mixup:"Common mix-up:",saved:"The keeper saved this one. Now go find it.",
     lookMC:"Look in your notes or your guide for the right answer and write it here.",lookTF:"The answer is {v}. Find out why in your notes and write it in one sentence.",
     lookPh:"Write what you found",register:"Save it",notYet:"That doesn't match your material yet. Take another look.",
     reveal:"Here is the answer. Write it in your own words to save it:",registered:"Saved. Next time it goes in.",
     youHave:"What you already have:",addMore:"What else can you say about this?",addPh:"Add what is missing",addBtn:"Add",
-    model:"Model answer:",fullMarks:"Complete. You have every idea.",noneYet:"Let's build it. Think about this:",hintUsed:"Hint used: this one counts 75%.",show:"Show the answer",knew:"I knew it",almost:"Almost",didnt:"I didn't know it"}};
+    model:"Model answer:",fullMarks:"Complete. You have every idea.",noneYet:"Let's build it. Think about this:",hintUsed:"Hint used: this one counts 75%.",show:"Show the answer",knew:"I knew it",almost:"Almost",didnt:"I didn't know it",
+    stuck:"I'm stuck",stuckAsk:"Which step don't you get? Write it in your own words. It costs no points.",stuckPh:"For example: I don't know which date goes here",stuckSave:"Save and keep going",stuckDone:"Saved. You will go over it in your match review and your tutor will help. Keep going."}};
 TX.fr = TX.es;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -159,7 +162,7 @@ const ST_P = ["Sin datos", "Pierde", "En riesgo", "Aprueba"];
 
 /* ---------- progreso ---------- */
 const KEY = "elcapitan.v1";
-const blank = () => ({ v: 1, created: now(), q: {}, log: [], tandas: [], busq: [], pend: [], cortas: {}, extra: {}, pin: "", device: "", remote: null, agenda: { tareas: [], examenes: [] }, mis: {}, notas: {} });
+const blank = () => ({ v: 1, created: now(), q: {}, log: [], tandas: [], busq: [], pend: [], cortas: {}, extra: {}, pin: "", device: "", remote: null, agenda: { tareas: [], examenes: [] }, mis: {}, notas: {}, ayuda: [], aplz: [], cfg: {} });
 let S = blank();
 try { const s = localStorage.getItem(KEY); if (s) S = Object.assign(blank(), JSON.parse(s)); } catch (e) {}
 if (!S.agenda) S.agenda = { tareas: [], examenes: [] };
@@ -219,6 +222,42 @@ function streak() {
   return n;
 }
 
+/* ---------- tiempo efectivo, aplazadas y ayuda ---------- */
+const CFG = () => Object.assign({ umbralMin: 45, umbralSes: 3 }, S.cfg || {});
+function jornada(dk = dayKey(now())) {
+  const ts = S.log.map(l => l[0]).concat(S.busq.map(b => b.ts), (S.ayuda || []).map(a => a.ts), Object.values(S.mis).map(x => x.inicio)).filter(t => t && dayKey(t) === dk).sort((a, b) => a - b);
+  let ms = 0, ses = ts.length ? 1 : 0;
+  for (let i = 1; i < ts.length; i++) { const g = ts[i] - ts[i - 1]; if (g > 30 * 6e4) ses++; ms += Math.min(g, 5 * 6e4); }
+  for (const x of Object.values(S.mis)) if (x.fin && x.inicio && dayKey(x.fin) === dk) ms += Math.min(x.fin - x.inicio, 90 * 6e4);
+  return { min: Math.round(ms / 6e4), ses };
+}
+const aplz = () => S.aplz || (S.aplz = []);
+const aplHoy = () => aplz().filter(a => a.dia === dayKey(now()));
+const pendBloq = () => S.pend.filter(id => !aplHoy().some(a => a.id === id));
+const puedeAplazar = () => { const j = jornada(), c = CFG(); return j.min >= c.umbralMin || j.ses >= c.umbralSes; };
+function cerrarAplz(id, como) { aplz().filter(a => a.id === id && !a.cerrada).forEach(a => { a.cerrada = now(); a.como = como; }); }
+const vencida = a => { const lim = new Date(a.dia + "T00:00:00"); lim.setDate(lim.getDate() + 2); return (a.cerrada || now()) >= lim.getTime(); };
+const pendOrden = () => { const ayer = new Set(aplz().filter(a => !a.cerrada && a.dia < dayKey(now())).map(a => a.id)); return S.pend.filter(id => ayer.has(id)).concat(S.pend.filter(id => !ayer.has(id))); };
+function pedirAyuda(o) { (S.ayuda = S.ayuda || []).push(Object.assign({ ts: now() }, o)); if (S.ayuda.length > 500) S.ayuda.shift(); save(); }
+let APL = null;
+const MOTIVO = { trabajo: "Ya trabajó mucho hoy", agotado: "Estoy agotado", enfermo: "Me siento enfermo", otro: "Otro" };
+function aplazarHTML() {
+  const pb = pendBloq(); if (!pb.length) return "";
+  if (pb.some(id => aplz().some(a => a.id === id))) return `<p class="small muted">Las que dejaste ayer van primero y hoy no se pueden dejar otra vez.</p>`;
+  const slots = 2 - aplHoy().length; if (slots <= 0) return "";
+  if (pb.length > slots) return `<p class="small muted">Si buscas ${pb.length - slots} más, ${slots === 1 ? "la otra puede" : "las otras dos pueden"} quedar para mañana.</p>`;
+  if (puedeAplazar()) return `<div class="row"><button class="btn" data-apl="trabajo">Lo dejo para mañana</button></div><p class="small muted">Hoy ya entrenaste bastante. Mañana ${pb.length === 1 ? "sale de primera" : "salen de primeras"}.</p>`;
+  if (APL !== "motivo") return `<div class="row"><button class="btn link" id="aplm">¿Hoy no puedes más?</button></div>`;
+  return `<div class="stack"><p class="small">¿Qué pasa? Con un motivo de peso la dejas para mañana.</p><div class="row"><button class="btn" data-apl="agotado">Estoy agotado</button><button class="btn" data-apl="enfermo">Me siento enfermo</button></div><input type="text" id="aplt" placeholder="Otro motivo"><div class="row"><button class="btn" data-apl="otro">Dejarla por este motivo</button><button class="btn link" id="apln">Mejor sigo</button></div></div>`;
+}
+function bindAplazar(root) {
+  const m = $("#aplm", root); if (m) m.onclick = () => { APL = "motivo"; render(); };
+  const n = $("#apln", root); if (n) n.onclick = () => { APL = null; render(); };
+  root.querySelectorAll("[data-apl]").forEach(b => b.onclick = () => { const mot = b.dataset.apl, tx = mot === "otro" ? ($("#aplt", root).value || "").trim() : "";
+    if (mot === "otro" && !tx) { $("#aplt", root).focus(); return; }
+    const dia = dayKey(now()); pendBloq().forEach(id => aplz().push({ id, ts: now(), dia, motivo: mot, texto: tx, cerrada: null })); APL = null; save(); render(); });
+}
+
 /* ---------- comprobar lo que escribe ---------- */
 const STOP = new Set("the a an of and or to in on for with by from that this was were is are it its his her their they them as at be not de la el los las y o en con por para un una que del al se le les des et du lo su sus es".split(" "));
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -257,10 +296,13 @@ function playHTML(P, tag) {
   if (P.done && it.tipo === "corta") fb = cortaFB(P);
   const actions = it.tipo === "ficha" && !P.done ? (tag === "tanda" ? "" : `<div class="row"><button class="btn link" id="skip">${t.skip}</button></div>`) : P.done ? ((P.look && !P.look.done) || (it.tipo === "corta" && P.stage === 1) ? "" : `<div class="row between"><span></span><button class="btn main" id="next">${t.next}</button></div>`)
     : `<div class="row between"><div class="row"><button class="btn link" id="hintb" ${P.hint || !it.pista ? "disabled" : ""}>${t.hint}</button>${tag === "tanda" ? "" : `<button class="btn link" id="skip">${t.skip}</button>`}</div><button class="btn main" id="check" ${it.tipo !== "corta" && P.choice == null ? "disabled" : ""}>${t.check}</button></div>`;
-  return `<div class="row between"><span class="tag">${esc(b.materia.nombre)} · ${esc(tema ? tema.nombre : "")}</span>${S.q[it.id] ? `<span class="pill">Caja ${S.q[it.id].b} de 5</span>` : `<span class="pill">Nueva</span>`}</div>
-    <div class="q">${esc(q)}</div>${body}
+  const head = `<div class="row between"><span class="tag">${esc(b.materia.nombre)} · ${esc(tema ? tema.nombre : "")}</span>${S.q[it.id] ? `<span class="pill">Caja ${S.q[it.id].b} de 5</span>` : `<span class="pill">Nueva</span>`}</div><div class="q">${esc(q)}</div>`;
+  if (P.stuck === "done") return head + `<div class="fb mid"><p>${t.stuckDone}</p></div><div class="row between"><span></span><button class="btn main" id="next">${t.next}</button></div>`;
+  const solved = (P.done && P.ok && !P.look) || (P.look && P.look.done) || (it.tipo === "corta" && P.stage === 3);
+  const stuck = solved ? "" : P.stuck === "open" ? `<div class="hint stack"><label class="small" for="stuckin">${t.stuckAsk}</label><textarea id="stuckin" placeholder="${t.stuckPh}">${esc(P.stuckTxt || "")}</textarea><div class="row"><button class="btn" id="stucks">${t.stuckSave}</button></div></div>` : `<div class="row"><button class="btn link" id="stuckb">${t.stuck}</button></div>`;
+  return head + `${body}
     ${P.hint && !P.done && it.pista ? `<div class="hint"><span class="lab">Pista:</span> ${esc(it.pista)}</div>` : ""}
-    ${fb}${actions}`;
+    ${fb}${actions}${stuck}`;
 }
 function lookHTML(P) {
   const it = P.it, t = T(it), L = P.look;
@@ -282,7 +324,7 @@ function cortaFB(P) {
   it._missing = miss;
   return `<div class="fb mid">${haveH}<p><span class="lab">${t.model}</span> ${esc(it.respuesta_modelo)}</p></div>` + (P.look && P.look.done ? `<div class="fb good"><div class="h">${t.registered}</div></div>` : `<div class="look"><p>${t.lookMC}</p><p class="small">${miss.map(e => esc(e.idea)).join(" · ")}</p><input type="text" id="lookin" placeholder="${t.lookPh}" value="${esc(P.look && P.look.text || "")}">${P.look && P.look.tries ? `<p class="small">${t.notYet}</p>` : ""}<div class="row"><button class="btn main" id="lookb">${t.register}</button></div></div>`);
 }
-function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
+function bindPlay(P, root, rerender, onDone, onNext, onSkip, onStuck) {
   const it = P.it;
   root.querySelectorAll("[data-opt]").forEach(b => b.onclick = () => { P.choice = +b.dataset.opt; rerender(); });
   root.querySelectorAll("[data-tf]").forEach(b => b.onclick = () => { P.choice = b.dataset.tf === "true"; rerender(); });
@@ -291,6 +333,11 @@ function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
   const fl = $("#flip", root); if (fl) fl.onclick = () => { P.flip = true; rerender(); };
   root.querySelectorAll("[data-know]").forEach(b => b.onclick = () => { const v = +b.dataset.know; P.done = true; P.ok = v >= 1; record(it, v, false); onDone(P.ok); rerender(); });
   const sk = $("#skip", root); if (sk) sk.onclick = onSkip;
+  const sb = $("#stuckb", root); if (sb) sb.onclick = () => { P.stuck = "open"; rerender(); const x = $("#stuckin", root); if (x) x.focus(); };
+  const si = $("#stuckin", root); if (si) si.oninput = () => P.stuckTxt = si.value;
+  const ss = $("#stucks", root); if (ss) ss.onclick = () => { const txt = (P.stuckTxt || "").trim(); if (!txt) { si.focus(); return; }
+    pedirAyuda({ tipo: "trabe", id: it.id, m: it._m, tema: it.tema, txt, intento: P.done ? "despues" : "antes" });
+    S.pend = S.pend.filter(x => x !== it.id); cerrarAplz(it.id, "trabe"); save(); P.stuck = "done"; if (onStuck) onStuck(); rerender(); };
   const nx = $("#next", root); if (nx) nx.onclick = onNext;
   const ck = $("#check", root);
   if (ck) ck.onclick = () => {
@@ -315,7 +362,7 @@ function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
   const lb = $("#lookb", root);
   if (lb) { const li = $("#lookin", root); li.oninput = () => P.look.text = li.value; li.onkeydown = e => { if (e.key === "Enter") lb.click(); };
     lb.onclick = () => { const txt = (P.look.text || "").trim(); if (!txt) { li.focus(); return; }
-      if (lookupOK(it, txt)) { P.look.done = true; S.pend = S.pend.filter(x => x !== it.id); S.busq.push({ ts: now(), id: it.id, m: it._m, txt }); if (S.busq.length > 600) S.busq.shift(); save(); }
+      if (lookupOK(it, txt)) { P.look.done = true; S.pend = S.pend.filter(x => x !== it.id); cerrarAplz(it.id, "buscada"); S.busq.push({ ts: now(), id: it.id, m: it._m, txt }); if (S.busq.length > 600) S.busq.shift(); save(); }
       else P.look.tries++;
       rerender(); }; }
 }
@@ -323,8 +370,8 @@ function bindPlay(P, root, rerender, onDone, onNext, onSkip) {
 /* ---------- navegación ---------- */
 const ICON = { hoy: '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>', repaso: '<path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M5 15a8 8 0 0 0 14 2M19 9A8 8 0 0 0 5 7"/>', materias: '<rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>', ficha: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', manager: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>' };
 const TABS = [["hoy", "Hoy"], ["repaso", "Repaso"], ["materias", "Materias"], ["ficha", "Mi ficha"], ["manager", "Manager"]];
-let VIEW = "hoy";
-function go(v) { VIEW = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo({ top: 0 }); }
+let VIEW = "hoy", REGRESO = false;
+function go(v) { if (v !== "hoy") REGRESO = false; VIEW = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} render(); window.scrollTo({ top: 0 }); }
 function render() {
   const main = ["tanda", "agenda", "mision"].includes(VIEW) ? "hoy" : VIEW === "materia" ? "materias" : VIEW;
   $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-go="${k}" ${main === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24">${ICON[k]}</svg>${n}</button>`).join("");
@@ -341,7 +388,9 @@ function tarjeta(momento) {
   const pref = pool.filter(t => t.momentos.includes(momento)); const from = pref.length ? pref : pool;
   if (S.tarjHoy && S.tarjHoy.dia === dayKey(now()) && S.tarjHoy.m === momento) { const k = TARJ().find(t => t.id === S.tarjHoy.id); if (k) return k; }
   const t = from[Math.floor(Math.random() * from.length)]; S.vistas[t.id] = now(); S.tarjHoy = { dia: dayKey(now()), m: momento, id: t.id }; save(); return t; }
-function tarjetaHTML(c) { return `<section class="panel hero"><img class="av" src="${AV.mentor}" width="88" height="88" alt="Mentor 7"><div class="stack"><span class="tag">MENTOR 7 · ${c.clase === "cristiano" ? "¿Qué haría Cristiano?" : c.clase === "sabias" ? "¿Sabías que…?" : "Así lo hace " + esc(c.persona)}</span><p>${esc(c.dato)}</p><p class="lab">${esc(c.pregunta)}</p><p class="small muted">${esc(c.ref)}</p></div></section>`; }
+const tarjTema = c => c.clase === "cristiano" ? "¿Qué haría Cristiano?" : c.clase === "sabias" ? "¿Sabías que…?" : "Un hábito de " + esc(c.persona);
+function tarjetaHTML(c) { const u = /^https?:\/\//.test(c.url || "") && !String(c.ref).includes(c.url) ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(c.url)}</a>` : "";
+  return `<section class="panel hero"><img class="av" src="${AV.mentor}" width="88" height="88" alt="Mentor 7"><div class="stack"><span class="tag">El Mentor 7 te trae · ${tarjTema(c)}</span><p>${esc(c.dato)}</p><p class="lab">${esc(c.pregunta)}</p><p class="small muted">${esc(c.ref)}${u}</p></div></section>`; }
 const daysTo = f => Math.round((new Date(f + "T00:00:00") - new Date(dayKey(now()) + "T00:00:00")) / DAY);
 const fmtD = f => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
 const subName = id => (SUBJECTS.find(x => x[0] === id) || [id, id])[1];
@@ -351,30 +400,62 @@ const allMis = () => misiones().concat(bankMis());
 function misActivas() { return misiones().filter(m => !(S.mis[m.id] && S.mis[m.id].fin)).sort((a, b) => (a.fecha_limite || "9999").localeCompare(b.fecha_limite || "9999") || (a.prioridad || 9) - (b.prioridad || 9)); }
 const perLab = e => e.tipo === "final" ? "Final" : e.periodo ? "P" + e.periodo : "";
 function proxExamen() { return S.agenda.examenes.filter(e => daysTo(e.fecha) >= 0).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]; }
+let AYU = null, AYU_MSG = "";
+function ayudaHTML() {
+  let panel = "";
+  if (AYU === "trabe") panel = `<div class="hint stack"><label class="small">¿De qué materia? <select id="aym" style="min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px"><option value="">Escoge (opcional)</option>${Object.keys(BANKS).map(id => `<option value="${id}">${esc(BANKS[id].materia.nombre)}</option>`).join("")}</select></label><label class="small" for="ayt">¿Qué paso no entiendes? Escríbelo con tus palabras.</label><textarea id="ayt" placeholder="Por ejemplo: no entiendo cómo se despeja la velocidad"></textarea><div class="row"><button class="btn main" id="ays">Guardar</button><button class="btn link" id="ayx">Cancelar</button></div></div>`;
+  if (AYU === "semana") { const ms = misActivas(); panel = `<div class="hint stack"><p class="small">Marca lo que propones aplazar. Lo acuerdan con tu manager en la revisión del partido.</p>${ms.length ? ms.map(m => `<label class="row" style="gap:10px;justify-content:flex-start"><input type="checkbox" data-ays="${esc(m.id)}" ${(S.propAplz || {})[m.id] ? "checked" : ""} style="width:22px;height:22px"><span>${esc(subName(m.materia))} · ${esc(m.titulo)}</span></label>`).join("") : `<p class="small muted">No tienes misiones de la semana activas. Puedes contar igual qué pasa.</p>`}<label class="small" for="ayt">¿Qué está pasando esta semana? (opcional)</label><textarea id="ayt"></textarea><div class="row"><button class="btn main" id="ays">Enviar propuesta</button><button class="btn link" id="ayx">Cancelar</button></div></div>`; }
+  return `<section class="card stack" id="ayuda"><div class="row between"><h3>¿Necesitas una mano?</h3><span class="tag">Pedir ayuda no cuesta puntos</span></div><div class="row"><button class="btn" data-ay="trabe" aria-pressed="${AYU === "trabe"}">Me trabé</button><button class="btn" data-ay="escoger">Ayúdame a escoger</button><button class="btn" data-ay="semana" aria-pressed="${AYU === "semana"}">Esta semana no me da</button></div>${AYU_MSG ? `<div class="fb good"><p>${esc(AYU_MSG)}</p></div>` : ""}${panel}</section>`;
+}
+function bindAyuda(v) {
+  v.querySelectorAll("[data-ay]").forEach(b => b.onclick = () => { const k = b.dataset.ay; AYU_MSG = "";
+    if (k === "escoger") { const m = misActivas().filter(x => !(S.propAplz || {})[x.id])[0] || misActivas()[0];
+      if (m) { pedirAyuda({ tipo: "escoger", eligio: m.id }); MIS = m.id; go("mision"); }
+      else if (pendBloq().length) { pedirAyuda({ tipo: "escoger", eligio: "buscar" }); REP.m = null; REP.mode = "pend"; REP.cur = null; go("repaso"); }
+      else { pedirAyuda({ tipo: "escoger", eligio: "tanda" }); TANDA = null; TANDA_M = null; TANDA_P = null; go("tanda"); }
+      return; }
+    AYU = AYU === k ? null : k; render(); const a = document.getElementById("ayuda"); if (a) a.scrollIntoView({ block: "nearest" }); });
+  const x = $("#ayx", v); if (x) x.onclick = () => { AYU = null; render(); };
+  const s = $("#ays", v); if (s) s.onclick = () => { const txt = ($("#ayt", v).value || "").trim();
+    if (AYU === "trabe") { if (!txt) { $("#ayt", v).focus(); return; } pedirAyuda({ tipo: "trabe", m: $("#aym", v).value, txt, intento: "sin-dato", donde: "hoy" }); AYU_MSG = "Quedó anotado. Tu manager lo ve en la revisión del partido y tu tutor te ayuda con ese paso."; }
+    else { const ids = [...v.querySelectorAll("[data-ays]")].filter(c => c.checked).map(c => c.dataset.ays); if (!ids.length && !txt) return;
+      S.propAplz = S.propAplz || {}; ids.forEach(id => S.propAplz[id] = now()); pedirAyuda({ tipo: "semana", ids, txt }); AYU_MSG = "Listo. Tu propuesta queda para la revisión del partido y ahí la acuerdan con tu manager."; }
+    AYU = null; save(); render(); };
+}
 function vHoy(v) {
   const d = new Date(), last = S.log.length ? S.log[S.log.length - 1][0] : null;
+  if (REGRESO) {
+    const c = last && now() - last > 3 * DAY ? tarjeta("sin-mision") : null;
+    v.innerHTML = `<section class="dark hero"><img class="av" src="${AV.tommy}" width="96" height="96" alt="Tu avatar"><div class="stack" style="gap:8px"><span class="tag">${d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}</span><h1>Qué bueno verte, Súper</h1><p class="muted">¿Por dónde arrancamos? Te propongo algo corto: una tanda de penales de cinco disparos, unos cuatro minutos.</p><div class="row"><button class="btn main" id="rgo">Patear la tanda</button><button class="btn inv" id="rall">Ver todo Hoy</button></div></div></section>${c ? tarjetaHTML(c) : ""}`;
+    $("#rgo").onclick = () => { REGRESO = false; TANDA = null; TANDA_M = null; TANDA_P = null; go("tanda"); };
+    $("#rall").onclick = () => { REGRESO = false; render(); };
+    return;
+  }
   const today = S.tandas.filter(t => dayKey(t.ts) === dayKey(now()));
   const subs = Object.keys(BANKS).map(m => [m, dueCount(m)]).filter(x => x[1]);
   const ex = proxExamen(), dx = ex ? daysTo(ex.fecha) : null;
   const card = ex && dx <= 3 ? tarjeta("antes-examen") : last && now() - last > 3 * DAY ? tarjeta("sin-mision") : null;
   const mis = misActivas().slice(0, 3);
   const notas = ((S.remote && S.remote.paquete && S.remote.paquete.notas) || []).filter(n => !S.notas[n.id]);
+  const pb = pendBloq(), dej = aplHoy().filter(a => S.pend.includes(a.id)).length;
   const tareas = S.agenda.tareas.filter(t => !t.hecha).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3);
   v.innerHTML = `
   <section class="dark hero"><img class="av" src="${AV.tommy}" width="96" height="96" alt="Tu avatar"><div class="stack" style="gap:6px"><span class="tag">${d.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long" })}</span><h1>Hola, Súper</h1><p class="muted">${today.length ? "Ya pateaste tu tanda de hoy. Si quieres más, el repaso te espera." : "Tu siguiente sesión está lista. Empieza por la tanda de penales."}</p></div></section>
   ${ex ? `<section class="card row between"><div class="stack" style="gap:2px"><span class="tag">Próximo partido</span><h2>${esc(subName(ex.materia))}</h2><p class="muted">${perLab(ex) ? perLab(ex) + " · " : ""}${esc(ex.tema || "")} · ${fmtD(ex.fecha)}</p></div><div class="stack" style="align-items:flex-end;gap:6px"><span class="big" style="font-size:44px">${dx === 0 ? "HOY" : dx}</span><span class="small muted">${dx === 0 ? "" : dx === 1 ? "día" : "días"}</span>${BANKS[ex.materia] && dx <= 3 ? `<button class="btn main" data-tex="${ex.materia}">Tanda de ${esc(subName(ex.materia))}</button>` : ""}</div></section>` : ""}
-  ${S.pend.length ? `<section class="card stack"><h2>Jugadas por buscar · ${S.pend.length}</h2><p>Antes de cerrar, busca en tus apuntes estas respuestas y regístralas. Así la próxima vez entran.</p><div class="row"><button class="btn main" id="goPend">Buscar ahora</button></div></section>` : ""}
+  ${pb.length ? `<section class="card stack"><h2>Jugadas por buscar · ${pb.length}</h2><p>Antes de cerrar, busca en tus apuntes estas respuestas y regístralas. Así la próxima vez entran.</p><div class="row"><button class="btn main" id="goPend">Buscar ahora</button></div>${aplazarHTML()}</section>` : dej ? `<section class="card stack"><h2>Para mañana</h2><p>Dejaste ${dej === 1 ? "una jugada" : "dos jugadas"} para mañana. ${dej === 1 ? "Sale de primera" : "Salen de primeras"} cuando abras la app.</p></section>` : ""}
   ${notas.length ? notas.slice(0, 2).map(n => `<section class="card stack"><span class="tag">Nota del entrenador · ${esc(subName(n.materia))}</span>${n.sobre ? `<p class="small muted">${esc(n.sobre)}</p>` : ""}<p><span class="lab">Lo que hiciste bien:</span> ${esc(n.lo_bueno)}</p>${n.para_agregar ? `<p><span class="lab">Para la próxima:</span> ${esc(n.para_agregar)}</p>` : ""}<div class="row"><button class="btn" data-nota="${esc(n.id)}">Leída</button></div></section>`).join("") : ""}
   <section class="panel stack"><span class="tag">Entrenamiento diario · unos 4 minutos</span><h2>Tanda de penales</h2><p>Cinco disparos de repaso, de todas tus materias activas. Cada gol cuenta para tu ficha.</p>
     <div class="score" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => `<span class="ball"></span>`).join("")}</div>
     <div class="row"><button class="btn main" id="goTanda">${today.length ? "Patear otra tanda" : "Patear la tanda"}</button></div></section>
   <section class="card stack"><div class="row between"><h2>Misiones de la semana</h2>${misiones().length ? `<span class="tag">${misiones().length - misActivas().length} de ${misiones().length} cumplidas</span>` : ""}</div>
-    ${mis.length ? mis.map(m => `<button class="opt" data-mis="${esc(m.id)}" style="flex-direction:column;align-items:stretch;gap:4px"><span class="tag">${esc(subName(m.materia))} · ${m.expectativa.minutos} min${m.fecha_limite ? " · para el " + fmtD(m.fecha_limite) : ""}</span><b>${esc(m.titulo)}</b>${S.mis[m.id] ? `<span class="pill" style="align-self:flex-start">En curso</span>` : ""}</button>`).join("") : `<p class="muted">${misiones().length ? "Cumpliste todas las misiones de la semana." : "Tus misiones llegan con el paquete de la semana."}</p>`}</section>
+    ${mis.length ? mis.map(m => `<button class="opt" data-mis="${esc(m.id)}" style="flex-direction:column;align-items:stretch;gap:4px"><span class="tag">${esc(subName(m.materia))} · ${m.expectativa.minutos} min${m.fecha_limite ? " · para el " + fmtD(m.fecha_limite) : ""}</span><b>${esc(m.titulo)}</b>${(S.propAplz || {})[m.id] ? `<span class="pill" style="align-self:flex-start">Propusiste aplazarla</span>` : S.mis[m.id] ? `<span class="pill" style="align-self:flex-start">En curso</span>` : ""}</button>`).join("") : `<p class="muted">${misiones().length ? "Cumpliste todas las misiones de la semana." : "Tus misiones llegan con el paquete de la semana."}</p>`}</section>
   <div class="grid">
     <section class="card stack"><div class="row between"><h3>Mi agenda</h3><button class="btn" id="goAg">Anotar</button></div>${tareas.length ? tareas.map(t => `<div class="row between"><span><b>${esc(subName(t.materia))}</b> · ${esc(t.que)}</span><span class="pill ${daysTo(t.fecha) <= 1 ? "st1" : ""}">${daysTo(t.fecha) < 0 ? "vencida" : daysTo(t.fecha) === 0 ? "hoy" : fmtD(t.fecha)}</span></div>`).join("") : `<p class="muted">Anota aquí las tareas y los exámenes que te ponen en clase.</p>`}</section>
     <section class="card stack"><h3>Repaso que toca hoy</h3>${subs.length ? subs.map(([m, n]) => `<div class="row between"><span>${esc(BANKS[m].materia.nombre)}</span><button class="btn" data-rep="${m}">${n} por repasar</button></div>`).join("") : `<p class="muted">Nada pendiente por ahora. Lo que repases hoy vuelve cuando toque.</p>`}</section>
   </div>
+  ${ayudaHTML()}
   ${card ? tarjetaHTML(card) : ""}`;
+  bindAyuda(v); bindAplazar(v);
   $("#goTanda").onclick = () => { TANDA = null; TANDA_M = null; TANDA_P = null; go("tanda"); };
   $("#goAg").onclick = () => go("agenda");
   const gp = $("#goPend"); if (gp) gp.onclick = () => { REP.m = null; REP.mode = "pend"; REP.cur = null; go("repaso"); };
@@ -413,7 +494,7 @@ function vAgenda(v) {
 }
 
 /* ---------- MISIÓN ---------- */
-let MIS = null;
+let MIS = null, MSTUCK = null;
 const EVID = { "papel-foto": "Hazlo a mano en papel. Al terminar, tómale una foto y súbela a tu carpeta de Drive Super Tommy Carga Diaria, en la subcarpeta de la materia.", "video60": "Graba un video de 60 segundos explicándolo con tus palabras y súbelo a Super Tommy Carga Diaria, en la subcarpeta de la materia.", "en-app": "Escríbelo aquí mismo, en el cuadro de abajo.", "explicar-papa": "Explícaselo a tu manager en cinco minutos. Él marca la misión como explicada en la revisión." };
 function vMision(v) {
   const m = allMis().find(x => x.id === MIS); if (!m) return go("hoy");
@@ -430,11 +511,16 @@ function vMision(v) {
     ${pistas.map(p => `<div class="hint"><span class="lab">Pista:</span> ${esc(p.texto)}</div>`).join("")}
     ${(m.pistas || []).length > st.pistas ? `<div class="row"><button class="btn link" id="pista">Ver pista (−${m.pistas[st.pistas].costo || 25} %)</button></div>` : ""}
     <p><span class="lab">Cómo lo entregas:</span> ${EVID[m.evidencia] || ""}</p>
-    ${m.evidencia === "en-app" ? `<textarea id="mt" style="min-height:160px">${esc(st.texto)}</textarea>` : ""}</section>
+    ${m.evidencia === "en-app" ? `<textarea id="mt" style="min-height:160px">${esc(st.texto)}</textarea>` : ""}
+    ${st.fin ? "" : MSTUCK === "ok" ? `<div class="fb mid"><p>Quedó anotado. Lo ven en la revisión del partido y tu tutor te ayuda con ese paso. Puedes seguir con la misión o dejarla para después.</p></div>` : MSTUCK === "open" ? `<div class="hint stack"><label class="small" for="mstin">¿Qué paso no entiendes? Escríbelo con tus palabras. No cuesta puntos.</label><textarea id="mstin"></textarea><div class="row"><button class="btn" id="msts">Guardar</button><button class="btn link" id="mstx">Cancelar</button></div></div>` : `<div class="row"><button class="btn link" id="mstb">Me trabé</button></div>`}</section>
   <section class="card stack"><span class="tag">3 · Evaluación</span>${st.fin ? `<div class="fb good"><div class="h">Misión cumplida</div><p>Tu autoevaluación: ${st.autoTotal} de ${m.rubrica ? m.rubrica.total : "–"}. Tu tutor la revisa con la misma rúbrica y comparan las dos notas en la revisión del partido.</p></div>`
     : crit.length ? `<p>Cuando termines, califícate con la rúbrica. Sé honesto: sirve para ver qué entrenar.</p>${crit.map((c, i) => `<label class="stack" style="gap:4px"><span><b>${esc(c.nombre)}</b> <span class="muted small">(0 a ${c.puntos})</span></span><input type="range" min="0" max="${c.puntos}" step="0.5" value="${st.auto ? st.auto[i] : 0}" data-cr="${i}" style="width:100%"><span class="small" id="crv${i}">${st.auto ? st.auto[i] : 0}</span></label>`).join("")}<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`
     : `<div class="row"><button class="btn main" id="fin">Misión cumplida</button></div>`}</section>`;
-  $("#back").onclick = () => { if (m._banco) { MAT = m.materia; go("materia"); } else go("hoy"); };
+  $("#back").onclick = () => { MSTUCK = null; if (m._banco) { MAT = m.materia; go("materia"); } else go("hoy"); };
+  const mb = $("#mstb"); if (mb) mb.onclick = () => { MSTUCK = "open"; render(); };
+  const mx = $("#mstx"); if (mx) mx.onclick = () => { MSTUCK = null; render(); };
+  const ms = $("#msts"); if (ms) ms.onclick = () => { const txt = ($("#mstin").value || "").trim(); if (!txt) { $("#mstin").focus(); return; }
+    pedirAyuda({ tipo: "trabe", id: m.id, m: m.materia, txt, intento: (st.texto || "").trim() || (st.auto || []).some(x => x > 0) ? "despues" : "antes", donde: "mision" }); MSTUCK = "ok"; render(); };
   const pb = $("#pista"); if (pb) pb.onclick = () => { st.pistas++; save(); render(); };
   const mt = $("#mt"); if (mt) mt.oninput = () => { st.texto = mt.value; save(); };
   st.auto = st.auto || crit.map(() => 0);
@@ -475,9 +561,9 @@ function vTanda(v) {
   if (!TANDA) TANDA = newTanda();
   const Tn = TANDA;
   if (!Tn.items.length) { v.innerHTML = `<section class="card empty">Todavía no hay bancos cargados.</section>`; return; }
-  const balls = Tn.items.map((_, i) => { const r = Tn.res[i]; return `<span class="ball ${r === true ? "gol" : r === false ? "atajada" : i === Tn.i && !Tn.end ? "now" : ""}">${r === true ? "GOL" : i + 1}</span>`; }).join("");
+  const balls = Tn.items.map((_, i) => { const r = Tn.res[i]; return `<span class="ball ${r === true ? "gol" : r === false ? "atajada" : i === Tn.i && !Tn.end ? "now" : ""}">${r === true ? "GOL" : r === "x" ? "–" : i + 1}</span>`; }).join("");
   if (Tn.end) {
-    const g = Tn.res.filter(Boolean).length;
+    const g = Tn.res.filter(r => r === true).length;
     v.innerHTML = `<section class="panel stack"><span class="tag">Tanda terminada</span><h1 class="big">${g} de ${Tn.items.length}</h1><div class="score">${balls}</div>
       <p>${g === Tn.items.length ? "Tanda perfecta. Esa constancia es la que se entrena." : g ? `Metiste ${g}. Las que te atajaron ya las buscaste y registraste: vuelven pronto para que entren.` : "Hoy el arquero estuvo fino. Ya buscaste cada respuesta: mañana vuelven y entran."}</p>
       <p class="muted small">Racha: ${streak()} ${streak() === 1 ? "día" : "días seguidos"}.</p>
@@ -489,7 +575,7 @@ function vTanda(v) {
   v.innerHTML = `<section class="panel stack"><div class="row between"><h2>Tanda de penales</h2><span class="tag">Disparo ${Tn.i + 1} de ${Tn.items.length}</span></div><div class="score">${balls}</div></section><section class="card stack" id="play"></section>`;
   const root = $("#play");
   const rr = () => { root.innerHTML = playHTML(Tn.P, "tanda"); bindPlay(Tn.P, root, rr, ok => { Tn.res[Tn.i] = ok; const bs = v.querySelectorAll(".ball")[Tn.i]; if (bs) { bs.className = "ball " + (ok ? "gol" : "atajada"); bs.textContent = ok ? "GOL" : Tn.i + 1; } },
-    () => { Tn.i++; if (Tn.i >= Tn.items.length) { Tn.end = true; S.tandas.push({ ts: Tn.ts, goles: Tn.res.filter(Boolean).length, n: Tn.items.length }); if (S.tandas.length > 400) S.tandas.shift(); save(); } else Tn.P = newPlay(Tn.items[Tn.i]); render(); }, () => {}); };
+    () => { Tn.i++; if (Tn.i >= Tn.items.length) { Tn.end = true; S.tandas.push({ ts: Tn.ts, goles: Tn.res.filter(r => r === true).length, n: Tn.items.length, trabe: Tn.res.filter(r => r === "x").length }); if (S.tandas.length > 400) S.tandas.shift(); save(); } else Tn.P = newPlay(Tn.items[Tn.i]); render(); }, () => {}, () => { Tn.res[Tn.i] = "x"; const bs = v.querySelectorAll(".ball")[Tn.i]; if (bs) { bs.className = "ball"; bs.textContent = "–"; } }); };
   rr();
 }
 
@@ -499,7 +585,7 @@ function vRepaso(v) {
   const subs = Object.keys(BANKS);
   if (!REP.m && REP.mode !== "pend") REP.m = subs[0] || null;
   let list;
-  if (REP.mode === "pend") list = S.pend.map(id => ITEMS[id]).filter(Boolean);
+  if (REP.mode === "pend") list = pendOrden().map(id => ITEMS[id]).filter(Boolean);
   else list = pool(REP.m, REP.tema, REP.tipos, REP.per);
   if (!REP.cur) REP.cur = REP.mode === "pend" ? newPlay(list[0]) : newPlay(pick(list, REP.mode, null));
   const b = REP.m ? BANKS[REP.m] : null;
@@ -508,7 +594,8 @@ function vRepaso(v) {
     ${REP.mode !== "pend" && b && periodsOf(REP.m).length > 1 ? `<div class="chips"><button class="chip" data-per="" aria-pressed="${!REP.per}">Todo el año</button>${periodsOf(REP.m).map(n => `<button class="chip" data-per="${n}" aria-pressed="${REP.per === n}">Periodo ${n}</button>`).join("")}</div>` : ""}
     ${REP.mode !== "pend" && b ? `<div class="chips"><button class="chip" data-t="" aria-pressed="${!REP.tema}">Todos los temas</button>${b.temas.filter(t => !REP.per || t.periodo === REP.per).map(t => `<button class="chip" data-t="${t.id}" aria-pressed="${REP.tema === t.id}">${esc(t.corto)}</button>`).join("")}</div>
     <div class="chips">${[["opcion", "Opción múltiple"], ["vf", "Verdadero o falso"], ["corta", "Respuesta corta"], ["ficha", "Fichas"]].map(([k, n]) => `<button class="chip" data-ty="${k}" aria-pressed="${REP.tipos.includes(k)}">${n}</button>`).join("")}<button class="chip" data-mode aria-pressed="${REP.mode === "missed"}">Solo las que fallé</button></div>` : ""}</section>`;
-  const tail = `<div class="row between"><span class="muted small">${S.pend.length ? `Para cerrar la sesión te faltan ${S.pend.length} por buscar.` : "Puedes cerrar cuando quieras."}</span><button class="btn" id="close" ${S.pend.length ? "disabled" : ""}>Cerrar sesión</button></div>`;
+const pbl = pendBloq();
+  const tail = `<section class="card stack"><div class="row between"><span class="muted small">${pbl.length ? `Para cerrar la sesión te faltan ${pbl.length} por buscar.` : "Puedes cerrar cuando quieras."}</span><button class="btn" id="close" ${pbl.length ? "disabled" : ""}>Cerrar sesión</button></div>${aplazarHTML()}</section>`;
   v.innerHTML = head + (REP.cur ? `<section class="card stack" id="play"></section>` : `<section class="card empty">${REP.mode === "pend" ? "No tienes nada por buscar. Bien jugado." : "No hay preguntas con este filtro."}</section>`) + tail;
   v.querySelectorAll("[data-m]").forEach(x => x.onclick = () => { REP.m = x.dataset.m; REP.tema = ""; REP.per = null; if (REP.mode === "pend") REP.mode = "smart"; REP.cur = null; render(); });
   const pb = v.querySelector("[data-pend]"); if (pb) pb.onclick = () => { REP.mode = "pend"; REP.cur = null; render(); };
@@ -517,6 +604,7 @@ function vRepaso(v) {
   v.querySelectorAll("[data-ty]").forEach(x => x.onclick = () => { const k = x.dataset.ty; REP.tipos = REP.tipos.includes(k) ? REP.tipos.filter(y => y !== k) : REP.tipos.concat(k); if (!REP.tipos.length) REP.tipos = [k]; REP.cur = null; render(); });
   const md = v.querySelector("[data-mode]"); if (md) md.onclick = () => { REP.mode = REP.mode === "missed" ? "smart" : "missed"; REP.cur = null; render(); };
   $("#close").onclick = () => { REP.n = 0; REP.ok = 0; REP.cur = null; go("hoy"); };
+  bindAplazar(v);
   if (!REP.cur) return;
   const root = $("#play");
   const P = REP.cur;
@@ -552,7 +640,6 @@ function vFicha(v) {
   v.innerHTML = `<section class="dark hero"><img class="av" src="${AV.tommy}" width="150" height="150" alt="Tu avatar"><div class="stack" style="gap:8px"><span class="tag">Ficha de jugador</span><h1 class="big">Súper</h1><div class="row"><span class="num" style="font-size:20px;padding:2px 10px">10</span><span class="muted small">Tu grado, no tu nota</span></div><span class="pill" style="align-self:flex-start">Etapa 1 · Jugador en entrenamiento</span><p class="small muted">Las reglas para subir de etapa las acuerdas con tu manager.</p></div></section>
   <div class="tiles">
     <div class="tile"><div class="v">${streak()}</div><div class="l">días seguidos</div></div>
-    <div class="tile"><div class="v">${Object.keys(S.vistas || {}).filter(id => TARJ().some(t => t.id === id)).length}<span class="small muted"> / ${TARJ().length}</span></div><div class="l">tarjetas del Mentor 7</div></div>
     <div class="tile"><div class="v">${goles}<span class="small muted"> / ${tiros}</span></div><div class="l">goles en tandas</div></div>
     <div class="tile"><div class="v">${Object.keys(S.q).length}</div><div class="l">preguntas trabajadas</div></div>
     <div class="tile"><div class="v">${dom}</div><div class="l">en caja 4 o 5</div></div>
@@ -569,7 +656,7 @@ function results(days = 7) {
   const porMat = {};
   for (const m in BANKS) porMat[m] = { materia: BANKS[m].materia.nombre, dominio: mastery(m).p, por_periodo: Object.fromEntries(periodsOf(m).map(n => ["P" + n, mastery(m, null, n).p])), temas: Object.fromEntries(BANKS[m].temas.map(t => [t.id, mastery(m, t.id).p])) };
   return { formato: "el-capitan-resultados", version: 1, app: VERSION, generado: new Date().toISOString(), desde: new Date(from).toISOString(), equipo: S.device || "",
-    resumen: { respuestas: log.length, acierto: log.length ? Math.round(log.reduce((a, l) => a + l[4], 0) / log.length) : null, dias_activos: new Set(log.map(l => dayKey(l[0]))).size, racha: streak(), tandas: S.tandas.filter(t => t.ts >= from).length, por_buscar: S.pend.length },
+    resumen: { respuestas: log.length, acierto: log.length ? Math.round(log.reduce((a, l) => a + l[4], 0) / log.length) : null, dias_activos: new Set(log.map(l => dayKey(l[0]))).size, racha: streak(), tandas: S.tandas.filter(t => t.ts >= from).length, por_buscar: S.pend.length, minutos_efectivos: Array.from({ length: days }, (_, i) => jornada(dayKey(now() - i * DAY)).min).reduce((a, x) => a + x, 0), pedidos_ayuda: (S.ayuda || []).filter(a => a.ts >= from).length, aplazadas: aplz().filter(a => a.ts >= from).length },
     por_materia: porMat,
     respuestas: log.map(l => ({ fecha: new Date(l[0]).toISOString(), id: l[1], materia: l[2], tema: l[3], puntaje: l[4], tipo: l[5] })),
     cortas: Object.entries(S.cortas).flatMap(([id, a]) => a.filter(x => x.ts >= from).map(x => ({ id, fecha: new Date(x.ts).toISOString(), texto: x.txt, ideas: x.ideas, pregunta: ITEMS[id] ? ITEMS[id].pregunta : "" }))),
@@ -577,7 +664,12 @@ function results(days = 7) {
     tandas: S.tandas.filter(t => t.ts >= from),
     agenda: { tareas: S.agenda.tareas.map(t => Object.assign({}, t, { anotada: new Date(t.anotada).toISOString() })), examenes: S.agenda.examenes.map(e => Object.assign({}, e, { anotada: new Date(e.anotada).toISOString() })) },
     misiones: Object.entries(S.mis).map(([id, x]) => { const m = allMis().find(y => y.id === id); return { id, materia: m ? m.materia : "", titulo: m ? m.titulo : "", inicio: new Date(x.inicio).toISOString(), cumplida: x.fin ? new Date(x.fin).toISOString() : null, autoevaluacion: x.fin ? x.autoTotal : null, total: m && m.rubrica ? m.rubrica.total : null, por_criterio: x.auto, pistas: x.pistas, texto: x.texto || "" }; }),
-    notas_leidas: Object.keys(S.notas) };
+    notas_leidas: Object.keys(S.notas),
+    jornadas: Array.from({ length: days }, (_, i) => dayKey(now() - i * DAY)).reverse().map(dk => Object.assign({ dia: dk }, jornada(dk))),
+    ayuda: (S.ayuda || []).filter(a => a.ts >= from).map(a => Object.assign({}, a, { fecha: new Date(a.ts).toISOString(), pregunta: a.id && ITEMS[a.id] ? (ITEMS[a.id].pregunta || ITEMS[a.id].afirmacion || ITEMS[a.id].frente) : undefined })),
+    aplazamientos: aplz().filter(a => a.ts >= from).map(a => ({ id: a.id, dia: a.dia, motivo: MOTIVO[a.motivo] || a.motivo, texto: a.texto, cerrada: a.cerrada ? new Date(a.cerrada).toISOString() : null, como: a.como || null, cuenta_como_abierta: vencida(a) })),
+    propuestas_aplazar: Object.keys(S.propAplz || {}),
+    umbral_lo_dejo: CFG() };
 }
 function offerFile(name, obj) {
   const txt = JSON.stringify(obj, null, 1);
@@ -592,6 +684,8 @@ function merge(o) {
   const ts = new Set(S.tandas.map(t => t.ts)); p.tandas.forEach(t => { if (!ts.has(t.ts)) S.tandas.push(t); }); S.tandas.sort((a, b) => a.ts - b.ts);
   const bs = new Set(S.busq.map(b => b.ts + b.id)); p.busq.forEach(b => { if (!bs.has(b.ts + b.id)) S.busq.push(b); });
   for (const id in p.cortas) S.cortas[id] = (S.cortas[id] || []).concat(p.cortas[id].filter(x => !(S.cortas[id] || []).some(y => y.ts === x.ts))).slice(-3);
+  const ak = a => a.ts + "|" + a.tipo; const as = new Set((S.ayuda || []).map(ak)); S.ayuda = (S.ayuda || []).concat((p.ayuda || []).filter(a => !as.has(ak(a)))).sort((a, b) => a.ts - b.ts);
+  const pk = a => a.ts + "|" + a.id; const ps = new Set(aplz().map(pk)); (p.aplz || []).forEach(a => { const mine = aplz().find(x => pk(x) === pk(a)); if (!mine) S.aplz.push(a); else if (a.cerrada && !mine.cerrada) { mine.cerrada = a.cerrada; mine.como = a.como; } });
   S.pend = [...new Set(S.pend.concat(p.pend))].filter(id => !S.busq.some(b => b.id === id && b.ts > (S.q[id] || {}).ts));
   save();
 }
@@ -620,6 +714,9 @@ function vManager(v) {
     ${Object.values(R.por_materia).map(m => `<div class="stack" style="gap:4px"><div class="row between"><b>${esc(m.materia)}</b><span class="pill st${stOf(m.dominio)}">${ST_P[stOf(m.dominio)]} · ${pct(m.dominio)}</span></div>${Object.keys(m.por_periodo).length > 1 ? `<div class="row" style="gap:6px">${Object.entries(m.por_periodo).map(([k, v]) => `<span class="pill st${stOf(v)}">${k} · ${pct(v)}</span>`).join("")}</div>` : ""}<div class="meter"><div class="st${stOf(m.dominio)}" style="width:${m.dominio ?? 0}%"></div></div></div>`).join("")}</section>
   <section class="card stack"><h2>Lo que más hay que entrenar</h2>${missed.length ? `<div class="scroll"><table><thead><tr><th>Pregunta</th><th>Bien</th><th>Respuesta</th></tr></thead><tbody>${missed.map(([id, x]) => { const it = ITEMS[id]; return `<tr><td>${esc(it.pregunta || it.afirmacion)}</td><td>${x.c}/${x.n}</td><td>${esc(ans(it))}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted">Sin datos todavía.</p>`}</section>
   <section class="card stack"><h2>Respuestas cortas de la semana</h2><p class="small muted">Para evaluarlas juntos en la sala de revisión o en el chat de la materia.</p>${R.cortas.length ? R.cortas.slice(-8).reverse().map(c => `<div class="stack" style="gap:2px"><b class="small">${esc(c.pregunta)}</b><p>${esc(c.texto)}</p><span class="small muted">Ideas: ${esc(c.ideas)}</span></div>`).join("<hr style='border:0;border-top:1px solid var(--linea)'>") : `<p class="muted">Ninguna esta semana.</p>`}</section>
+  <section class="card stack"><h2>Ayuda y aplazamientos (7 días)</h2><p class="small muted">Hoy: ${jornada().min} minutos efectivos en ${jornada().ses} ${jornada().ses === 1 ? "sesión" : "sesiones"}. "Lo dejo para mañana" se ofrece desde ${CFG().umbralMin} minutos o ${CFG().umbralSes} sesiones en el día, o con un motivo de peso.</p>
+    ${R.ayuda.length ? `<div class="scroll"><table><thead><tr><th>Fecha</th><th>Pedido</th><th>Materia</th><th>Qué escribió</th></tr></thead><tbody>${R.ayuda.slice().reverse().map(a => `<tr><td>${fmtD(dayKey(a.ts))}</td><td>${a.tipo === "trabe" ? "Me trabé" + (a.intento === "antes" ? " (antes de intentar)" : a.intento === "despues" ? " (después de intentar)" : "") : a.tipo === "escoger" ? "Ayúdame a escoger" : "Esta semana no me da"}</td><td>${esc(a.m ? subName(a.m) : (a.ids || []).map(id => { const x = allMis().find(y => y.id === id); return x ? x.titulo : id; }).join(", "))}</td><td>${esc(a.txt || (a.eligio ? "La app eligió: " + ((allMis().find(y => y.id === a.eligio) || {}).titulo || a.eligio) : ""))}${a.pregunta ? `<br><span class="small muted">${esc(a.pregunta)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Ningún pedido de ayuda esta semana.</p>`}
+    ${R.aplazamientos.length ? `<div class="scroll"><table><thead><tr><th>Día</th><th>Motivo</th><th>Jugada</th><th>Estado</th></tr></thead><tbody>${R.aplazamientos.slice().reverse().map(a => `<tr><td>${fmtD(a.dia)}</td><td>${esc(a.motivo)}${a.texto ? ": " + esc(a.texto) : ""}</td><td>${esc(ITEMS[a.id] ? (ITEMS[a.id].pregunta || ITEMS[a.id].afirmacion || ITEMS[a.id].frente) : a.id)}</td><td>${a.cuenta_como_abierta ? "Cuenta como abierta" : a.cerrada ? (a.como === "trabe" ? "Pidió ayuda con Me trabé" : "Buscada a tiempo") : a.dia === dayKey(now()) ? "Para mañana" : "Va de primera hoy"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Ninguna jugada aplazada esta semana.</p>`}</section>
   <section class="card stack"><h2>Archivo de la semana</h2><p>Genera "App - Resultados - ${dayKey(now())}.json". Súbelo a Super Tommy Carga Diaria en Drive o al chat de cada materia. Si no se descarga solo, usa Copiar.</p>
     <div class="row"><button class="btn main" id="exp">Exportar resultados</button><button class="btn" id="expc">Copiar</button></div><p class="small" id="expmsg"></p></section>
   <section class="card stack"><h2>Pasar al otro equipo</h2><p>Exporta el progreso de este equipo y cárgalo en el otro. Se combina pregunta por pregunta y se queda con lo más reciente.</p>
@@ -631,13 +728,13 @@ function vManager(v) {
   <section class="card stack"><h2>Bancos</h2>${Object.values(BANKS).map(b => `<div class="stack" style="gap:2px"><b>${esc(b.materia.nombre)}</b><span class="small muted">${b.items.length} ítems · ${esc(Object.values(b._v.counts).join(" · "))}${b._v.warnings.length ? ` · ${b._v.warnings.length} avisos de calidad (opciones correctas más largas que las demás)` : ""}</span></div>`).join("")}
     <p class="small">Cargar un banco de prueba en este equipo (formato de "Formato del banco.md"):</p>
     <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Cargar banco<input type="file" id="bimp" accept=".json,application/json" hidden></label>${Object.keys(S.extra).length ? `<button class="btn link" id="bclear">Quitar bancos de prueba</button>` : ""}</div><div id="bmsg"></div></section>
-  <section class="card stack"><h2>Ajustes</h2><label class="small">Periodo en curso (lo sugiere la agenda al anotar exámenes) <select id="peract" style="min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (S.perActual || 2) ? "selected" : ""}>Periodo ${n}</option>`).join("")}</select></label><div class="row"><button class="btn" id="chpin">Cambiar PIN</button>${CONFIRM ? `<span class="warn">¿Borrar todo el progreso de este equipo? No se puede deshacer. <button class="btn red" id="rsy">Borrar</button> <button class="btn link" id="rsn">Cancelar</button></span>` : `<button class="btn link" id="rs">Borrar progreso</button>`}</div><p class="small muted">${VERSION}</p></section>`;
+  <section class="card stack"><h2>Ajustes</h2><label class="small">Periodo en curso (lo sugiere la agenda al anotar exámenes) <select id="peract" style="min-height:44px;border:2px solid var(--linea);border-radius:10px;background:var(--papel);padding:8px">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (S.perActual || 2) ? "selected" : ""}>Periodo ${n}</option>`).join("")}</select></label><div class="row"><label class="small">"Lo dejo para mañana" desde <input type="number" id="umin" min="10" max="240" value="${CFG().umbralMin}" style="width:80px"> minutos efectivos</label><label class="small">o <input type="number" id="uses" min="1" max="10" value="${CFG().umbralSes}" style="width:64px"> sesiones en el día</label></div><div class="row"><button class="btn" id="chpin">Cambiar PIN</button>${CONFIRM ? `<span class="warn">¿Borrar todo el progreso de este equipo? No se puede deshacer. <button class="btn red" id="rsy">Borrar</button> <button class="btn link" id="rsn">Cancelar</button></span>` : `<button class="btn link" id="rs">Borrar progreso</button>`}</div><p class="small muted">${VERSION}</p></section>`;
   $("#lock").onclick = () => { UNLOCK = false; go("hoy"); };
   const fname = "App - Resultados - " + dayKey(now()) + ".json";
   $("#exp").onclick = () => { offerFile(fname, results(7)); $("#expmsg").textContent = "Listo: " + fname; };
   $("#expc").onclick = () => navigator.clipboard.writeText(JSON.stringify(results(7), null, 1)).then(() => $("#expmsg").textContent = "Copiado.", () => $("#expmsg").textContent = "No se pudo copiar en este equipo.");
   $("#dev").onchange = e => { S.device = e.target.value.trim(); save(); };
-  const prog = () => ({ formato: "el-capitan-progreso", version: 1, equipo: S.device, generado: new Date().toISOString(), progreso: { q: S.q, log: S.log, tandas: S.tandas, busq: S.busq, cortas: S.cortas, pend: S.pend } });
+  const prog = () => ({ formato: "el-capitan-progreso", version: 1, equipo: S.device, generado: new Date().toISOString(), progreso: { q: S.q, log: S.log, tandas: S.tandas, busq: S.busq, cortas: S.cortas, pend: S.pend, ayuda: S.ayuda || [], aplz: aplz() } });
   $("#pexp").onclick = () => { offerFile("App - Progreso - " + (S.device || "equipo") + " - " + dayKey(now()) + ".json", prog()); $("#pmsg").textContent = "Progreso exportado."; };
   $("#pexpc").onclick = () => navigator.clipboard.writeText(JSON.stringify(prog())).then(() => $("#pmsg").textContent = "Copiado.", () => $("#pmsg").textContent = "No se pudo copiar.");
   const doMerge = txt => { try { merge(JSON.parse(txt)); $("#pmsg").textContent = "Progreso combinado."; } catch (e) { $("#pmsg").textContent = e.message || "No se pudo leer el archivo."; } };
@@ -649,6 +746,8 @@ function vManager(v) {
     S.extra[b.materia.id] = b; save(); loadBanks(); render(); }); };
   const bc = $("#bclear"); if (bc) bc.onclick = () => { S.extra = {}; save(); loadBanks(); render(); };
   $("#peract").onchange = e => { S.perActual = +e.target.value; save(); };
+  $("#umin").onchange = e => { S.cfg = Object.assign({}, S.cfg, { umbralMin: Math.max(1, +e.target.value || 45) }); save(); render(); };
+  $("#uses").onchange = e => { S.cfg = Object.assign({}, S.cfg, { umbralSes: Math.max(1, +e.target.value || 3) }); save(); render(); };
   $("#chpin").onclick = () => { S.pin = ""; save(); UNLOCK = false; render(); };
   const rs = $("#rs"); if (rs) rs.onclick = () => { CONFIRM = true; render(); };
   const rsn = $("#rsn"); if (rsn) rsn.onclick = () => { CONFIRM = false; render(); };
@@ -661,6 +760,9 @@ $("#me-av").src = AV.tommy;
 const h = (location.hash || "").slice(1);
 if (["hoy", "repaso", "materias", "ficha", "manager", "agenda"].includes(h)) VIEW = h;
 addEventListener("hashchange", () => { const x = location.hash.slice(1); if (x && x !== VIEW && ["hoy", "repaso", "materias", "ficha", "manager"].includes(x)) { VIEW = x; render(); } });
+if (S.lastOpen && now() - S.lastOpen >= 2 * DAY && !["manager"].includes(VIEW)) { REGRESO = true; VIEW = "hoy"; }
+S.lastOpen = now(); save();
+addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (S.lastOpen && now() - S.lastOpen >= 2 * DAY) { REGRESO = true; VIEW = "hoy"; render(); } } S.lastOpen = now(); save(); });
 render();
 fetchContent();
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js"); } catch (e) {}
